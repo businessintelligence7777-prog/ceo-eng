@@ -3,6 +3,8 @@
 // - CORS open (the page calls it from the browser)
 // - upsert on lead_id with ignoreDuplicates: the same lead twice = 200, nothing written the second time
 // - 400 when name or phone is missing
+// Page-specific fields: specialty, experience / experience_years, current_position, job_title, best_time.
+// Shared by all pages (live version 4). current_position, job_title and best_time are for the other pages.
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const CORS = {
@@ -35,10 +37,12 @@ const reply = (status: number, body: unknown) =>
 // Text field: trimmed, control characters removed, length capped. Empty -> null.
 function txt(v: unknown, max = 300): string | null {
   if (v === undefined || v === null) return null;
-  const t = String(v).replace(/[\u0000-\u001f\u007f]/g, " ").trim();
+  const s = typeof v === "object" ? JSON.stringify(v) : String(v);
+  const t = s.replace(/[\u0000-\u001f\u007f]/g, " ").trim();
   return t ? t.slice(0, max) : null;
 }
 function int(v: unknown): number | null {
+  if (v === undefined || v === null || v === "") return null;
   const n = Number(v);
   return Number.isFinite(n) ? Math.max(0, Math.min(1_000_000, Math.trunc(n))) : null;
 }
@@ -49,6 +53,17 @@ function date(v: unknown): string | null {
   if (!v) return null;
   const d = new Date(String(v));
   return isNaN(d.getTime()) ? null : d.toISOString();
+}
+// utm can arrive as an object (JSON) or as a JSON string (form posts).
+function utmObj(v: unknown): Record<string, unknown> {
+  if (v && typeof v === "object" && !Array.isArray(v)) return v as Record<string, unknown>;
+  if (typeof v === "string" && v.trim().startsWith("{")) {
+    try {
+      const o = JSON.parse(v);
+      return o && typeof o === "object" && !Array.isArray(o) ? o : {};
+    } catch { /* ignore */ }
+  }
+  return {};
 }
 
 async function readBody(req: Request): Promise<Record<string, unknown>> {
@@ -86,6 +101,8 @@ Deno.serve(async (req) => {
 
   const ua = txt(b.user_agent, 400) ?? txt(req.headers.get("user-agent"), 400);
   const leadId = UUID.test(String(b.lead_id ?? "")) ? String(b.lead_id).toLowerCase() : crypto.randomUUID();
+  const u = utmObj(b.utm);
+  const pick = (k: string) => txt(b[k] ?? u[k], 200);
 
   const row = {
     lead_id: leadId,
@@ -94,14 +111,17 @@ Deno.serve(async (req) => {
     phone,
     country_code: txt(b.country_code, 8),
     specialty: txt(b.specialty, 100),
-    experience: txt(b.experience, 100),
+    experience: txt(b.experience ?? b.experience_years, 100),
+    current_position: txt(b.current_position, 150),
+    job_title: txt(b.job_title, 150),
+    best_time: txt(b.best_time, 20),
     consent: bool(b.consent),
     utm: txt(b.utm, 1000),
-    utm_source: txt(b.utm_source, 200),
-    utm_medium: txt(b.utm_medium, 200),
-    utm_campaign: txt(b.utm_campaign, 200),
-    utm_content: txt(b.utm_content, 200),
-    utm_term: txt(b.utm_term, 200),
+    utm_source: pick("utm_source"),
+    utm_medium: pick("utm_medium"),
+    utm_campaign: pick("utm_campaign"),
+    utm_content: pick("utm_content"),
+    utm_term: pick("utm_term"),
     first_utm_source: txt(b.first_utm_source, 200),
     first_utm_campaign: txt(b.first_utm_campaign, 200),
     click_id: txt(b.click_id, 500),

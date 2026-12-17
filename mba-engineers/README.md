@@ -63,9 +63,10 @@
 | الصفحة | بتستخدم | الكود فين |
 |---|---|---|
 | `mba-engineers` | الجداول والـ Functions المشتركة | الريبو ده |
-| `ig-mba-saudi` | الجداول والـ Functions المشتركة | `businessintelligence7777-prog/ceo-sss` (ما نعدّلش فيه) |
+| `ig-mba-saudi` | الجداول والـ Functions المشتركة، ومعاها خانة `job_title` | `businessintelligence7777-prog/ceo-sss` (ما نعدّلش فيه) |
 | صفحات ceo-health (`mba-healthcare` وغيرها) | حاجات لوحدها كلها بتبدأ بـ `ceo_health` / `ceo-health`: جداول وViews ودوال و3 Edge Functions والـ Secret `CEO_HEALTH_REPORT_PASSWORD` | ريبو ceo-helth |
 
+- جدول `leads` المشترك فيه 3 أعمدة للصفحات التانية: `current_position` و `job_title` و `best_time`. دالة `lead` بتحفظهم لو اتبعتوا، وصفحة `mba-engineers` مش بتبعتهم.
 - **ممنوع تلمس** أي حاجة بتبدأ بـ `ceo_health` أو `ceo-health`.
 - **ممنوع** تستخدم اسم صفحة متاخد في عمود `page`.
 - في المتصفح، صفحة `ig-mba-saudi` بتخزن حاجتها بأسماء بتبتدي بـ `su_ig-mba-saudi_`. ما تستخدمش أسماء بتبتدي بكده.
