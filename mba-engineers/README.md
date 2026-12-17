@@ -64,12 +64,13 @@
 |---|---|---|
 | `mba-engineers` | الجداول والـ Functions المشتركة | الريبو ده |
 | `ig-mba-saudi` | الجداول والـ Functions المشتركة، ومعاها خانة `job_title` | `businessintelligence7777-prog/ceo-sss` (ما نعدّلش فيه) |
-| صفحات ceo-health (`mba-healthcare` وغيرها) | حاجات لوحدها كلها بتبدأ بـ `ceo_health` / `ceo-health`: جداول وViews ودوال و3 Edge Functions والـ Secret `CEO_HEALTH_REPORT_PASSWORD` | ريبو ceo-helth |
+| صفحات ceo-health: `mba-healthcare` و `mba-saudi` | حاجات لوحدها كلها بتبدأ بـ `ceo_health` / `ceo-health`: جداول وViews ودوال و3 Edge Functions والـ Secret `CEO_HEALTH_REPORT_PASSWORD`، وشيت لوحده، ومفاتيح متصفح بتبدأ بـ `su_mba-healthcare_` و `su_mba-saudi_` | ريبو ceo-helth |
 
 - جدول `leads` المشترك فيه 3 أعمدة للصفحات التانية: `current_position` و `job_title` و `best_time`. دالة `lead` بتحفظهم لو اتبعتوا، وصفحة `mba-engineers` مش بتبعتهم.
 - **ممنوع تلمس** أي حاجة بتبدأ بـ `ceo_health` أو `ceo-health`.
 - **ممنوع** تستخدم اسم صفحة متاخد في عمود `page`.
 - في المتصفح، صفحة `ig-mba-saudi` بتخزن حاجتها بأسماء بتبتدي بـ `su_ig-mba-saudi_`. ما تستخدمش أسماء بتبتدي بكده.
+- `mba-saudi` و `ig-mba-saudi` صفحتين **مختلفتين** لأصحاب مختلفين. ما تخلطش بينهم، وما تستخدمش أي اسم منهم لصفحة تانية. نفس الكلام لمفاتيح المتصفح `su_mba-healthcare_` و `su_mba-saudi_`.
 
 ## صفحة التقارير
 
