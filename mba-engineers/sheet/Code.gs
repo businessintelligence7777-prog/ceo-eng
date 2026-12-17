@@ -3,17 +3,29 @@
  * Paste this whole file into Extensions → Apps Script of the ONE sheet the sales team uses.
  * Run setup() once, then Deploy → New deployment → Web app (Execute as: Me, Who has access: Anyone).
  * The page POSTs each lead here as JSON. Nothing in this file is secret.
+ *
+ * Several landing pages can share this sheet: every page gets its OWN tab, named after its IG.PAGE value.
+ * Add each page name to PAGES. A lead from a page that is not in PAGES goes to the tab «طلبات · غير معروف».
  */
-var SHEET_NAME = 'الطلبات';
+var PAGES = ['mba-engineers'];
+var UNKNOWN_TAB = 'طلبات · غير معروف';
 var TZ = 'Africa/Cairo';
 var STATUSES = ['جديد', 'اتكلمنا', 'ماردش', 'عرض متحدد', 'اتباع', 'مش مهتم'];
 var HEADERS = ['التاريخ والوقت', 'الاسم', 'الموبايل', 'واتساب', 'التخصص', 'سنوات الخبرة',
   'جه منين', 'الحملة', 'الإعلان', 'رقم الطلب', 'الحالة', 'المسؤول', 'ملاحظات'];
 var COL = { date: 1, name: 2, phone: 3, wa: 4, spec: 5, years: 6, source: 7, campaign: 8, ad: 9, id: 10, status: 11, owner: 12, notes: 13 };
 
-/** Run once by hand: creates the tab, headers, formats and the status list. */
+/** Run once by hand: asks Google for permission and creates one tab per page in PAGES. */
 function setup() {
-  var sh = sheet_();
+  return PAGES.map(function (p) { return sheet_(p).getName(); }).join(' | ');
+}
+
+function tabName_(page) {
+  return PAGES.indexOf(page) >= 0 ? 'طلبات · ' + page : UNKNOWN_TAB;
+}
+
+/** Headers, formats and the status list for a new tab. */
+function prepare_(sh) {
   sh.getRange(1, 1, 1, HEADERS.length).setValues([HEADERS]).setFontWeight('bold').setBackground('#1b3563').setFontColor('#ffffff');
   sh.setFrozenRows(1);
   sh.setRightToLeft(true);
@@ -22,13 +34,12 @@ function setup() {
   sh.getRange(2, COL.status, sh.getMaxRows() - 1, 1).setDataValidation(statusRule_());
   sh.setColumnWidth(COL.date, 150); sh.setColumnWidth(COL.name, 170); sh.setColumnWidth(COL.phone, 140);
   sh.setColumnWidth(COL.id, 290); sh.setColumnWidth(COL.notes, 260);
-  return 'OK: ' + SpreadsheetApp.getActiveSpreadsheet().getName() + ' / ' + sh.getName();
 }
 
 /** Health check: open the Web app URL in a browser and you see which sheet it writes to. */
 function doGet() {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
-  return out_({ ok: true, spreadsheet: ss.getName(), sheet: SHEET_NAME });
+  return out_({ ok: true, spreadsheet: ss.getName(), tabs: PAGES.map(tabName_) });
 }
 
 function doPost(e) {
@@ -44,7 +55,7 @@ function doPost(e) {
     if (!name || !phone) return out_({ ok: false, rejected: true, error: 'name and phone are required' });
     var id = clean_(d.lead_id) || Utilities.getUuid();
 
-    var sh = sheet_(), ss = SpreadsheetApp.getActiveSpreadsheet();
+    var sh = sheet_(clean_(d.page)), ss = SpreadsheetApp.getActiveSpreadsheet();
     // Never the same lead_id twice.
     var last = sh.getLastRow();
     if (last > 1 && sh.getRange(2, COL.id, last - 1, 1).createTextFinder(id).matchEntireCell(true).findNext()) {
@@ -90,9 +101,12 @@ function doPost(e) {
 }
 
 // ---------- helpers ----------
-function sheet_() {
-  var ss = SpreadsheetApp.getActiveSpreadsheet();
-  return ss.getSheetByName(SHEET_NAME) || ss.insertSheet(SHEET_NAME);
+// The page's own tab; created with its headers the first time it is needed.
+function sheet_(page) {
+  var ss = SpreadsheetApp.getActiveSpreadsheet(), name = tabName_(page);
+  var sh = ss.getSheetByName(name);
+  if (!sh) { sh = ss.insertSheet(name); prepare_(sh); }
+  return sh;
 }
 function statusRule_() {
   return SpreadsheetApp.newDataValidation().requireValueInList(STATUSES, true).setAllowInvalid(false).build();

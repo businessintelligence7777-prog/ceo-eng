@@ -79,7 +79,7 @@ const pixels = (page) => page.evaluate(() => window.__px.filter((p) => !(p[0] ==
   const px = await pixels(page);
   ok(px.filter((p) => p[0] === 'fbq').length === 1 && px.find((p) => p[0] === 'fbq')[4].eventID === L.lead_id, 'Meta Lead once, eventID = lead_id', px);
   ok(px.filter((p) => p[0] === 'snaptr' && p[2] === 'SIGN_UP').length === 1 && px.filter((p) => p[0] === 'gtag' && p[2] === 'generate_lead').length === 1, 'Snap SIGN_UP and GA4 generate_lead once each');
-  ok(await page.evaluate(() => localStorage.getItem('ig_pending')) === '{}', 'pending cleared after both confirmed');
+  ok(await page.evaluate(() => localStorage.getItem('ig_pending:mba-engineers')) === '{}', 'pending cleared after both confirmed');
   const waHref = await page.getAttribute('#wa-thanks', 'href');
   ok(waHref.includes(encodeURIComponent('السلام عليكم، أنا مهندس مدني وأبغى أعرف الفرق بين MBA والماجستير الهندسي.')), 'WhatsApp thank-you message prefilled with specialty');
   ok(!/501234567|محمد/.test(page.url()) && !/501234567/.test(waHref), 'no customer data in any URL');
@@ -106,12 +106,12 @@ const pixels = (page) => page.evaluate(() => window.__px.filter((p) => !(p[0] ==
   await page.waitForSelector('#lead-thanks:not([hidden])', { timeout: 15000 });
   ok(page.log.lead.length === 3, 'DB tried 3 times', { tries: page.log.lead.length, ms: Date.now() - t0 });
   ok(Date.now() - t0 >= 2900, '1.5 s between tries');
-  const pend = await page.evaluate(() => JSON.parse(localStorage.getItem('ig_pending')));
+  const pend = await page.evaluate(() => JSON.parse(localStorage.getItem('ig_pending:mba-engineers')));
   const pid = Object.keys(pend)[0];
   ok(pid && pend[pid].need.db === true && pend[pid].need.sheet === false, 'lead kept for DB only', pend[pid] && pend[pid].need);
   page._mode.db = 200;
   await page.waitForTimeout(16000);
-  ok(page.log.lead.length === 4 && await page.evaluate(() => localStorage.getItem('ig_pending')) === '{}', 'background retry after 15 s delivered it to DB');
+  ok(page.log.lead.length === 4 && await page.evaluate(() => localStorage.getItem('ig_pending:mba-engineers')) === '{}', 'background retry after 15 s delivered it to DB');
   await page.context().close();
 
   // 5) Both down -> error message, lead kept; connection back -> delivered, thank-you shown
@@ -121,7 +121,7 @@ const pixels = (page) => page.evaluate(() => window.__px.filter((p) => !(p[0] ==
   await page.waitForSelector('#err-submit:not([hidden])', { timeout: 15000 });
   ok(await page.evaluate(() => !document.getElementById('lead-thanks').hidden) === false, 'both failed -> error, no thank-you');
   ok((await pixels(page)).length === 0, 'no pixel on failed submit');
-  ok(Object.keys(await page.evaluate(() => JSON.parse(localStorage.getItem('ig_pending')))).length === 1, 'failed lead kept in localStorage');
+  ok(Object.keys(await page.evaluate(() => JSON.parse(localStorage.getItem('ig_pending:mba-engineers')))).length === 1, 'failed lead kept in localStorage');
   await flushEvents(page); await page.waitForTimeout(300);
   ok(page.log.events.some((e) => e.event === 'form_error'), 'form_error event', page.log.events.filter((e) => e.event === 'form_error').map((e) => e.detail));
   page._mode.db = 200; page._mode.sheet = 200;
@@ -134,11 +134,14 @@ const pixels = (page) => page.evaluate(() => window.__px.filter((p) => !(p[0] ==
   // 6) Next visit delivers a lead left pending
   await page.evaluate(() => {
     const id = '11111111-2222-4333-8444-555555555555';
-    localStorage.setItem('ig_pending', JSON.stringify({ [id]: { lead: { lead_id: id, name: 'x y z', phone: '+20100', page: 'mba-engineers' }, need: { db: true, sheet: false }, at: Date.now() } }));
+    localStorage.setItem('ig_pending:mba-engineers', JSON.stringify({ [id]: { lead: { lead_id: id, name: 'x y z', phone: '+20100', page: 'mba-engineers' }, need: { db: true, sheet: false }, at: Date.now() } }));
+    const other = '99999999-2222-4333-8444-555555555555';
+    localStorage.setItem('ig_pending:other-page', JSON.stringify({ [other]: { lead: { lead_id: other, name: 'other page', phone: '+20111', page: 'other-page' }, need: { db: true, sheet: true }, at: Date.now() } }));
   });
   const page3 = await setup(browser, { ctx: ctxKeep, sheet: false });
   await page3.waitForTimeout(1500);
-  ok(page3.log.lead.some((l) => l.lead_id === '11111111-2222-4333-8444-555555555555') && await page3.evaluate(() => localStorage.getItem('ig_pending')) === '{}', 'pending lead delivered on next visit');
+  ok(page3.log.lead.some((l) => l.lead_id === '11111111-2222-4333-8444-555555555555') && await page3.evaluate(() => localStorage.getItem('ig_pending:mba-engineers')) === '{}', 'pending lead delivered on next visit');
+  ok(!page3.log.lead.some((l) => l.page === 'other-page') && await page3.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('ig_pending:other-page'))).length) === 1, 'a lead waiting from another page is left alone');
   await ctxKeep.close();
 
   // 7) 400 = rejected, not retried
@@ -146,7 +149,7 @@ const pixels = (page) => page.evaluate(() => window.__px.filter((p) => !(p[0] ==
   await fill(page);
   await page.click('#lead-form button[type=submit]');
   await page.waitForSelector('#err-submit:not([hidden])', { timeout: 10000 });
-  ok(page.log.lead.length === 1 && page.log.sheet.length === 1 && await page.evaluate(() => localStorage.getItem('ig_pending')) === '{}', '400 -> rejected once, not kept, not retried');
+  ok(page.log.lead.length === 1 && page.log.sheet.length === 1 && await page.evaluate(() => localStorage.getItem('ig_pending:mba-engineers')) === '{}', '400 -> rejected once, not kept, not retried');
   await page.context().close();
 
   // 8) Behaviour events on a mobile visit

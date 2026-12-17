@@ -330,6 +330,10 @@ var IG = {
   PAGE: "mba-engineers"  // tells this page apart from the others in the database and the reports
 };
 
+/* Page-level browser keys carry the page name, so pages on the same domain never share leads.
+   Visitor keys (su_*) stay shared on purpose: they describe the person, not the page. */
+function igKey(name) { return name + ':' + IG.PAGE; }
+
 /* ===== Storage that never throws (private mode, blocked storage) ===== */
 function igStore(kind) {
   try { var s = window[kind], k = '__ig'; s.setItem(k, '1'); s.removeItem(k); return s; }
@@ -463,7 +467,7 @@ function igUUID() {
     var t = ev.target, a = t.closest && t.closest('a');
     if (a) {
       var href = a.getAttribute('href') || '';
-      if (a.id === 'wa-thanks' || a.id === 'wa-final') track('whatsapp_click', a.id, { lead_id: LS.getItem('ig_last_lead') || undefined });
+      if (a.id === 'wa-thanks' || a.id === 'wa-final') track('whatsapp_click', a.id, { lead_id: LS.getItem(igKey('ig_last_lead')) || undefined });
       else if (href === '#form') track('cta_click', a.closest('.sticky') ? 'sticky' : sectionOf(a));
       else if (a.closest('footer')) track('footer_link_click', href);
     }
@@ -525,7 +529,7 @@ function igUUID() {
     $('form').scrollIntoView({ block: 'start' });
     SU.formDone(); SU.track('generate_lead', null, { lead_id: leadId }); SU.flush();
     // Lead event: fired ONLY here, after a successful submit (never on button click), once per lead.
-    var fired = getJSON('ig_fired'); if (fired[leadId]) return; fired[leadId] = 1; setJSON('ig_fired', fired);
+    var fired = getJSON(igKey('ig_fired')); if (fired[leadId]) return; fired[leadId] = 1; setJSON(igKey('ig_fired'), fired);
     if (window.fbq) window.fbq('track', 'Lead', {}, { eventID: leadId });            // Meta Pixel (eventID = lead_id)
     if (window.snaptr) window.snaptr('track', 'SIGN_UP', { client_dedup_id: leadId }); // Snap Pixel
     if (window.gtag) window.gtag('event', 'generate_lead', { lead_id: leadId });      // GA4
@@ -534,11 +538,11 @@ function igUUID() {
   }
 
   /* --- Delivery: a lead is never lost ---
-     Saved in localStorage (ig_pending) until the database and the sheet confirm it.
+     Saved in localStorage (ig_pending:<page>) until the database and the sheet confirm it.
      Each destination: 3 tries 1.5 s apart, 12 s timeout per try; 400 = rejected, not sent again.
      The visitor sees success as soon as one destination confirms.
      Background retries: every 15 s (8 times), when the connection comes back, and on the next visit. */
-  var PENDING = 'ig_pending', MAX_AGE = 30 * 864e5;
+  var PENDING = igKey('ig_pending'), MAX_AGE = 30 * 864e5;
   var URLS = { db: function () { return IG.LEAD_ENDPOINT; }, sheet: function () { return IG.SHEET_URL; } };
   function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
   function postOnce(target, lead) {
@@ -594,7 +598,7 @@ function igUUID() {
       deliver(id, 1).then(function (res) {
         // Still on the page with the error showing: the retry worked, so show the thank-you state.
         if (res && res.ok && currentLead && currentLead.lead_id === id && !thanksShown) {
-          $('err-submit').hidden = true; LS.setItem('ig_last_lead', id); showThanks(currentLead.specialty, id);
+          $('err-submit').hidden = true; LS.setItem(igKey('ig_last_lead'), id); showThanks(currentLead.specialty, id);
         }
       });
     });
@@ -627,8 +631,8 @@ function igUUID() {
     }
     var lead = { name: name, phone: String(f.get('code')) + phone, specialty: String(f.get('spec')), experience: String(f.get('years')), consent: true, utm: String(f.get('utm') || ''), page: IG.PAGE };
     // Same phone number = same lead_id, so a second submit is not a second lead.
-    var byPhone = getJSON('ig_lead_by_phone');
-    var id = byPhone[lead.phone] || igUUID(); byPhone[lead.phone] = id; setJSON('ig_lead_by_phone', byPhone);
+    var byPhone = getJSON(igKey('ig_lead_by_phone'));
+    var id = byPhone[lead.phone] || igUUID(); byPhone[lead.phone] = id; setJSON(igKey('ig_lead_by_phone'), byPhone);
     var a = SU.attribution(), c = SU.ctx();
     lead.lead_id = id; lead.country_code = String(f.get('code'));
     lead.utm_source = a.utm_source; lead.utm_medium = a.utm_medium; lead.utm_campaign = a.utm_campaign; lead.utm_content = a.utm_content; lead.utm_term = a.utm_term;
@@ -641,7 +645,7 @@ function igUUID() {
     var all = getJSON(PENDING); all[id] = { lead: lead, need: { db: !!IG.LEAD_ENDPOINT, sheet: !!IG.SHEET_URL }, at: Date.now() }; setJSON(PENDING, all);
     var btn = form.querySelector('button[type="submit"]'); btn.disabled = true; $('err-submit').hidden = true;
     deliver(id, 3).then(function (res) {
-      if (res && res.ok) { LS.setItem('ig_last_lead', id); showThanks(lead.specialty, id); background(); return; }
+      if (res && res.ok) { LS.setItem(igKey('ig_last_lead'), id); showThanks(lead.specialty, id); background(); return; }
       if (thanksShown) return;
       btn.disabled = false; $('err-submit').hidden = false;
       SU.track('form_error', res ? res.detail : 'busy'); SU.flush();

@@ -100,8 +100,10 @@ td.n,th.n{text-align:end}
 
 <script>
 var REPORT_URL = 'https://fnbwesooeaolqdnfmlzv.supabase.co/functions/v1/report';
-var SECTION_NAMES = { hero: 'الهيرو والفورم', pains: 'لو قلت واحدة من دول', compare: 'جدول المقارنة', management: 'أصعب جزء في الترقية', program: 'البرنامج باختصار', steps: 'كيف تبدأ', learn: 'اللي هتتعلمه', faq: 'الأسئلة الشائعة', final: 'الدعوة الأخيرة' };
-var SECTION_ORDER = ['hero', 'pains', 'compare', 'management', 'program', 'steps', 'learn', 'faq', 'final'];
+// Section names and order, per page (each page has its own sections). Add the other pages here.
+var PAGE_SECTIONS = {
+  'mba-engineers': [['hero', 'الهيرو والفورم'], ['pains', 'لو قلت واحدة من دول'], ['compare', 'جدول المقارنة'], ['management', 'أصعب جزء في الترقية'], ['program', 'البرنامج باختصار'], ['steps', 'كيف تبدأ'], ['learn', 'اللي هتتعلمه'], ['faq', 'الأسئلة الشائعة'], ['final', 'الدعوة الأخيرة']]
+};
 var FIELD_NAMES = { name: 'الاسم', phone: 'رقم الواتساب', code: 'كود الدولة', spec: 'التخصص', years: 'سنوات الخبرة', consent: 'الموافقة', none: 'ولا خانة' };
 var state = { days: 30, page: '' };
 
@@ -186,17 +188,24 @@ function render(d) {
     return [r.source, r.medium || '–', r.campaign || '–', { n: fmt(r.sessions) }, { n: fmt(r.leads) }, { n: pct(r.leads, r.sessions) }];
   }));
 
-  // Sections, in page order
-  var sec = {};
-  (d.sections || []).forEach(function (r) { var x = sec[r.section] || (sec[r.section] = { s: 0, t: 0 }); x.s += +r.sessions; x.t += +r.total_seconds; });
-  var order = SECTION_ORDER.filter(function (k) { return sec[k]; }).concat(Object.keys(sec).filter(function (k) { return SECTION_ORDER.indexOf(k) < 0; }));
+  // Sections, in page order. Only for one page at a time: pages have different sections.
   var secBox = document.getElementById('sections');
-  if (!order.length) secBox.replaceChildren(h('p', { cls: 'empty', text: 'لسه مفيش بيانات.' }));
-  else table('sections', ['القسم', 'وصله', 'متوسط الوقت'], order.map(function (k) {
-    var share = sessions ? Math.min(100, 100 * sec[k].s / sessions) : 0;
-    var cell = h('div', null, [h('span', { cls: 'num', text: pct(sec[k].s, sessions) }), h('div', { cls: 'bar-in', style: 'width:' + share.toFixed(1) + '%' })]);
-    return [SECTION_NAMES[k] || k, { el: cell }, { n: secs(sec[k].s ? sec[k].t / sec[k].s : 0) }];
-  }));
+  if (!d.page) {
+    secBox.replaceChildren(h('p', { cls: 'empty', text: 'اختار صفحة من فوق عشان تشوف أقسامها. كل صفحة ليها أقسام مختلفة.' }));
+  } else {
+    var sec = {};
+    (d.sections || []).forEach(function (r) { if (r.page !== d.page) return; var x = sec[r.section] || (sec[r.section] = { s: 0, t: 0 }); x.s += +r.sessions; x.t += +r.total_seconds; });
+    var known = PAGE_SECTIONS[d.page] || [], names = {};
+    known.forEach(function (k) { names[k[0]] = k[1]; });
+    var order = known.map(function (k) { return k[0]; }).filter(function (k) { return sec[k]; })
+      .concat(Object.keys(sec).filter(function (k) { return !names[k]; }));
+    if (!order.length) secBox.replaceChildren(h('p', { cls: 'empty', text: 'لسه مفيش بيانات.' }));
+    else table('sections', ['القسم', 'وصله', 'متوسط الوقت'], order.map(function (k) {
+      var share = sessions ? Math.min(100, 100 * sec[k].s / sessions) : 0;
+      var cell = h('div', null, [h('span', { cls: 'num', text: pct(sec[k].s, sessions) }), h('div', { cls: 'bar-in', style: 'width:' + share.toFixed(1) + '%' })]);
+      return [names[k] || k, { el: cell }, { n: secs(sec[k].s ? sec[k].t / sec[k].s : 0) }];
+    }));
+  }
 
   // Lead cards
   var lb = document.getElementById('leads');
