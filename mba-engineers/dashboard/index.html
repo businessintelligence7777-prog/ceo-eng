@@ -216,7 +216,6 @@ function render(d) {
       h('div', { cls: 'nm', text: l.name }),
       h('div', { cls: 'ltr num', dir: 'ltr', style: 'text-align:right', text: l.phone }),
       h('div', { cls: 'meta', text: [l.specialty, l.experience ? l.experience + ' سنة' : ''].filter(Boolean).join(' · ') }),
-      (l.current_position || l.job_title || l.best_time) ? h('div', { cls: 'meta', text: [l.job_title, l.current_position, l.best_time ? 'أنسب وقت: ' + l.best_time : ''].filter(Boolean).join(' · ') }) : null,
       h('div', { cls: 'meta', text: 'جه من: ' + [l.source, l.utm_campaign, l.utm_content].filter(Boolean).join(' / ') }),
       h('div', { cls: 'meta num', text: l.created_cairo + (d.page ? '' : ' · ' + l.page) }),
       wa ? h('a', { cls: 'wa', href: wa, target: '_blank', rel: 'noopener', text: 'فتح واتساب' }) : null

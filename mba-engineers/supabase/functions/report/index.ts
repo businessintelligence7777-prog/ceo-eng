@@ -78,12 +78,7 @@ Deno.serve(async (req) => {
     q("report_daily"),
     q("report_sources"),
     q("report_sections"),
-    q(
-      "report_leads",
-      "page,day,created_cairo,lead_id,name,phone,country_code,specialty,experience,current_position,job_title,best_time,whatsapp_url,source,utm_medium,utm_campaign,utm_content,visit_no",
-      "created_at",
-      300,
-    ),
+    q("report_leads", "page,day,created_cairo,lead_id,name,phone,specialty,experience,whatsapp_url,source,utm_medium,utm_campaign,utm_content,visit_no", "created_at", 300),
     q("report_form_abandon", "*", "started_cairo", 300),
     db.from("report_daily").select("page").limit(10000),
   ]);

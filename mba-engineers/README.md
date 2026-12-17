@@ -58,7 +58,17 @@
 7. الجداول والـ Functions المشتركة **بتتزود، ما بتتشالش**: ممنوع تحذف عمود أو تغيّر اسمه، وممنوع تمسح بيانات من غير `where page = '<اسم الصفحة>'`.
 8. أي حد يعدّل Function مشتركة (`lead` / `track` / `report`) يجرب بعدها إن الصفحات التانية لسه شغالة.
 
-الصفحات المسجلة لحد دلوقتي: `mba-engineers` (الريبو ده)، و `ig-mba-saudi` (إيجنت تاني؛ زوّد 3 أعمدة: `current_position` و `job_title` و `best_time`، ونسخته من `lead` و `report` متسجلة هنا).
+مين بيستخدم إيه في مشروع «landing» (اتأكدت منه على المشروع نفسه يوم 2026-12-17):
+
+| الصفحة | بتستخدم | الكود فين |
+|---|---|---|
+| `mba-engineers` | الجداول والـ Functions المشتركة | الريبو ده |
+| `ig-mba-saudi` | الجداول والـ Functions المشتركة | `businessintelligence7777-prog/ceo-sss` (ما نعدّلش فيه) |
+| صفحات ceo-health (`mba-healthcare` وغيرها) | حاجات لوحدها كلها بتبدأ بـ `ceo_health` / `ceo-health`: جداول وViews ودوال و3 Edge Functions والـ Secret `CEO_HEALTH_REPORT_PASSWORD` | ريبو ceo-helth |
+
+- **ممنوع تلمس** أي حاجة بتبدأ بـ `ceo_health` أو `ceo-health`.
+- **ممنوع** تستخدم اسم صفحة متاخد في عمود `page`.
+- في المتصفح، صفحة `ig-mba-saudi` بتخزن حاجتها بأسماء بتبتدي بـ `su_ig-mba-saudi_`. ما تستخدمش أسماء بتبتدي بكده.
 
 ## صفحة التقارير
 
