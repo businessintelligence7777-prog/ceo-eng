@@ -1,0 +1,57 @@
+Build a single-page, mobile-first, RTL Arabic conversion landing page for Innovation Gate's MBA for engineers [confirm program name].
+Use the attached IG Branding Guidebook v2.0 for colors, fonts, logo and icons.
+
+GOAL: one action only — submit the lead form. No menu, no external links except WhatsApp.
+AUDIENCE: engineers (civil, mechanical, electrical, oil & gas, IT) with 5–20 years of experience in the Gulf and Egypt, stuck between technical work and management. Their questions: "MBA ولا ماجستير هندسي؟" and "أنا فني مش إداري".
+TONE: direct, practical, numbers-minded Modern Standard Arabic. No fluff.
+IMAGERY: an engineer with a helmet in hand walking from a construction/industrial site into a glass meeting room; or reviewing a project dashboard with a team. Golden-hour light. No religious symbols.
+
+SECTIONS:
+
+1) HERO (form above the fold on desktop; sticky CTA on mobile)
+   Headline: من إدارة الموقع… إلى إدارة القرار
+   Subheadline: أنت فاهم المشروع أكثر من أي أحد. الخطوة الجاية إنك تتكلم لغة الإدارة: التكلفة، والعائد، والفريق.
+   Trust line: [الجامعة] · [المدة] · [طريقة الدراسة]
+   Form card title: استشارة مجانية: MBA ولا ماجستير هندسي؟
+   Fields: الاسم الكامل · رقم الواتساب (country selector) · التخصص الهندسي (dropdown: مدني / ميكانيكا / كهرباء / بترول وغاز / IT وبرمجة / أخرى) · سنوات الخبرة
+   Consent checkbox (required): أوافق على تواصل فريق Innovation Gate معي بخصوص البرامج، وفق سياسة الخصوصية.
+   Button: احجز استشارتي المجانية
+
+2) "لو قلت واحدة من دول…" — 4 pain cards:
+   - «كل مرة الترقية تروح لغيري»
+   - «أنا فني، مش إداري»
+   - «أدير فريق وما عمري درست إدارة»
+   - «أبغى أطلع من الموقع للمكتب، بس من وين أبدأ؟»
+
+3) COMPARISON TABLE — "MBA ولا ماجستير هندسي؟" (2 columns, neutral, helps them decide):
+   Rows:
+   - هدفك: تتعمق أكثر في التخصص الفني ← ماجستير هندسي | تنتقل للإدارة والقرار ← MBA
+   - اللي تتعلمه: تقنيات وتصميم وحسابات | مالية، وقيادة، واستراتيجية، وتسويق
+   - يناسب: مسار الخبير الفني | مسار مدير المشاريع والمدير التنفيذي وصاحب المكتب
+   Note under it: مو متأكد؟ هذا بالضبط اللي تساعدك فيه الاستشارة.
+
+4) WHAT YOU'LL LEARN — 4 tiles: قراءة الأرقام والميزانيات · إدارة الفرق والتفويض · التفاوض مع العملاء والإدارة العليا · التخطيط الاستراتيجي للمشاريع
+   [IG: confirm against actual modules]
+
+5) QUOTE STRIP (sourced, small):
+   "It can be very difficult for [new managers] to learn how to say no." — IEEE Spectrum
+   Link: https://spectrum.ieee.org/from-engineer-to-manager-how-to-cope-with-promotion
+   Arabic line under it: أصعب جزء في الترقية مش الهندسة… هو الإدارة.
+
+6) PROGRAM SNAPSHOT tiles: الجامعة [ ] · المدة [ ] · طريقة الدراسة [ ] · اللغة [ ]
+
+7) HOW IT WORKS — 3 steps (same as other pages).
+
+8) FAQ:
+   - دوامي في الموقع طويل وفيه سفر، كيف أدرس؟ → [رد IG]
+   - عمري فوق الأربعين، فات الوقت؟ → خبرتك الميدانية هي أقوى شي تدخل فيه البرنامج.
+   - أبغى أفتح مكتبي الهندسي، يفيدني؟ → البرنامج يغطي الجانب اللي يفتقده أغلب المهندسين: المالية، والتسعير، والإدارة.
+   - الرسوم والتقسيط؟ → [رد IG]
+
+9) FINAL CTA band:
+   Headline: خبرتك الهندسية تستاهل مكان على طاولة القرار
+   Button: احجز استشارتي المجانية · Secondary: واتساب [رقم IG]
+
+FOOTER: logo, privacy policy, ©.
+TECH: Arabic validation, sticky mobile CTA, thank-you state, Meta/Snap/GA4 "Lead" event placeholders.
+DO NOT use: معتمد، معترف به، معادلة، accredited، recognised. No promises of promotion, jobs or salary.

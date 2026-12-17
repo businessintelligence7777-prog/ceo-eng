@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>تقارير صفحات الهبوط</title>
+<style>
+@font-face{font-family:"Graphology";src:url("../site/ar/mba-engineers/assets/fonts/graphology-regular.woff2") format("woff2");font-weight:400}
+@font-face{font-family:"Graphology";src:url("../site/ar/mba-engineers/assets/fonts/graphology-bold.woff2") format("woff2");font-weight:700}
+@font-face{font-family:"Montserrat";src:url("../site/ar/mba-engineers/assets/fonts/montserrat-latin-var.woff2") format("woff2");font-weight:100 900;unicode-range:U+0000-00FF,U+2000-206F}
+:root{--navy:#1b3563;--deep:#0d152a;--gold:#c9a04d;--ink:#1b3563;--muted:#5f7292;--line:#dde1e8;--bg:#f6f7f9;--card:#fff;--good:#17694a;--bad:#b3261e}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Graphology","Montserrat",system-ui,sans-serif;background:var(--bg);color:var(--ink);font-size:15px;line-height:1.6}
+.num,.ltr{font-family:"Montserrat","Graphology",sans-serif;font-variant-numeric:tabular-nums}
+header{background:var(--deep);color:#fff;padding:18px clamp(16px,4vw,40px);display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
+header h1{margin:0;font-size:20px}
+main{max-width:1240px;margin:0 auto;padding:20px clamp(16px,4vw,40px) 60px}
+.filters{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-bottom:20px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:999px;background:#fff;overflow:hidden}
+.seg button{border:0;background:none;padding:8px 16px;font:inherit;color:var(--muted);cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--navy);color:#fff;font-weight:700}
+select,input{font:inherit;color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:8px 12px;background:#fff;min-height:40px}
+button.primary{font:inherit;font-weight:700;border:0;border-radius:999px;background:var(--gold);color:var(--deep);padding:10px 24px;cursor:pointer;min-height:44px}
+:focus-visible{outline:3px solid var(--navy);outline-offset:2px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin-bottom:20px}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px}
+.tile .k{font-size:13px;color:var(--muted)}
+.tile .v{font-size:28px;font-weight:700;line-height:1.3}
+.tile .s{font-size:12px;color:var(--muted)}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,520px),1fr));gap:16px;margin-bottom:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;min-width:0}
+.card h2{margin:0 0 10px;font-size:17px}
+.card .hint{font-size:12px;color:var(--muted);margin:-6px 0 10px}
+.chart{position:relative;height:190px}
+.chart svg{width:100%;height:100%;display:block;overflow:visible}
+.chart rect.bar{fill:var(--navy)}
+.chart g.hit:hover rect.bar,.chart g.hit:focus rect.bar{fill:#2f4d82}
+.chart g.hit{outline:none}
+.chart g.hit:focus-visible rect.hitbox{stroke:var(--navy);stroke-width:2}
+.chart text{fill:var(--muted);font-size:11px;font-family:"Montserrat",sans-serif}
+.chart line.grid{stroke:var(--line);stroke-width:1}
+.tip{position:absolute;pointer-events:none;background:var(--deep);color:#fff;border-radius:8px;padding:6px 10px;font-size:12px;white-space:nowrap;transform:translate(-50%,-110%);display:none;z-index:5}
+.tip b{font-size:15px;display:block}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:start;vertical-align:top}
+th{font-size:12px;color:var(--muted);font-weight:500}
+td.n,th.n{text-align:end}
+.bar-in{height:6px;border-radius:3px;background:var(--navy);margin-top:4px}
+.leads{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
+.lead{border:1px solid var(--line);border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:4px}
+.lead .nm{font-weight:700;font-size:16px}
+.lead .meta{font-size:13px;color:var(--muted)}
+.lead a.wa{align-self:flex-start;margin-top:6px;background:var(--good);color:#fff;text-decoration:none;font-weight:700;border-radius:999px;padding:6px 16px;font-size:13px}
+.empty{color:var(--muted);font-size:14px;padding:8px 0}
+.err{color:var(--bad);font-weight:500}
+#login{max-width:380px;margin:12vh auto;background:#fff;border:1px solid var(--line);border-radius:20px;padding:28px;display:flex;flex-direction:column;gap:12px}
+.loading{opacity:.5;transition:opacity .2s}
+[hidden]{display:none!important}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+</style>
+</head>
+<body>
+<header><h1>تقارير صفحات الهبوط</h1><span id="range" class="ltr" style="font-size:13px;opacity:.8"></span></header>
+
+<form id="login">
+  <h2 style="margin:0;font-size:20px">ادخل كلمة سر التقارير</h2>
+  <label for="pw" class="sr">كلمة السر</label>
+  <input id="pw" type="password" autocomplete="current-password" required>
+  <button class="primary" type="submit">افتح التقارير</button>
+  <p id="login-err" class="err" hidden></p>
+  <p style="margin:0;font-size:12px;color:var(--muted)">كلمة السر بتتحفظ في التاب ده بس، وبتتمسح لما تقفله.</p>
+</form>
+
+<main id="app" hidden>
+  <div class="filters">
+    <div class="seg" role="group" aria-label="المدة" id="days">
+      <button type="button" data-d="1">النهارده</button><button type="button" data-d="7">آخر 7 أيام</button><button type="button" data-d="30" aria-pressed="true">آخر 30 يوم</button><button type="button" data-d="90">آخر 90 يوم</button>
+    </div>
+    <label>الصفحة <select id="page"><option value="">كل الصفحات</option></select></label>
+    <button type="button" id="refresh" class="seg" style="padding:8px 16px;cursor:pointer;font:inherit;color:var(--ink)">تحديث</button>
+    <span id="status" style="font-size:13px;color:var(--muted)"></span>
+  </div>
+
+  <div id="body">
+    <div class="tiles" id="tiles"></div>
+    <div class="grid2">
+      <div class="card"><h2>الزيارات كل يوم</h2><p class="hint">كل عمود = عدد الزيارات في اليوم ده (بتوقيت القاهرة)</p><div class="chart" id="ch-sessions"></div></div>
+      <div class="card"><h2>الطلبات كل يوم</h2><p class="hint">كل عمود = عدد الطلبات اللي وصلت في اليوم ده</p><div class="chart" id="ch-leads"></div></div>
+    </div>
+    <div class="grid2">
+      <div class="card"><h2>الزوار جم منين</h2><div id="sources"></div></div>
+      <div class="card"><h2>الأقسام: اتشافت قد إيه</h2><p class="hint">نسبة الزيارات اللي وصلت لكل قسم، ومتوسط الوقت عليه</p><div id="sections"></div></div>
+    </div>
+    <div class="card" style="margin-bottom:16px"><h2>الطلبات</h2><div id="leads" class="leads"></div></div>
+    <div class="card" style="margin-bottom:16px"><h2>اللي بدأوا الفورم وسابوه</h2><div id="abandon"></div></div>
+    <div class="card"><h2>جدول الأيام</h2><div id="daily"></div></div>
+  </div>
+</main>
+
+<script>
+var REPORT_URL = 'https://fnbwesooeaolqdnfmlzv.supabase.co/functions/v1/report';
+var SECTION_NAMES = { hero: 'الهيرو والفورم', pains: 'لو قلت واحدة من دول', compare: 'جدول المقارنة', management: 'أصعب جزء في الترقية', program: 'البرنامج باختصار', steps: 'كيف تبدأ', learn: 'اللي هتتعلمه', faq: 'الأسئلة الشائعة', final: 'الدعوة الأخيرة' };
+var SECTION_ORDER = ['hero', 'pains', 'compare', 'management', 'program', 'steps', 'learn', 'faq', 'final'];
+var FIELD_NAMES = { name: 'الاسم', phone: 'رقم الواتساب', code: 'كود الدولة', spec: 'التخصص', years: 'سنوات الخبرة', consent: 'الموافقة', none: 'ولا خانة' };
+var state = { days: 30, page: '' };
+
+function h(tag, attrs, kids) {
+  var e = document.createElement(tag);
+  if (attrs) for (var k in attrs) { if (k === 'text') e.textContent = attrs[k]; else if (k === 'cls') e.className = attrs[k]; else e.setAttribute(k, attrs[k]); }
+  (kids || []).forEach(function (c) { if (c != null) e.appendChild(typeof c === 'string' ? document.createTextNode(c) : c); });
+  return e;
+}
+function fmt(n) { return Number(n || 0).toLocaleString('en-US'); }
+function pct(a, b) { return b ? (100 * a / b).toFixed(1) + '%' : '–'; }
+function secs(s) { s = Math.round(s || 0); return s >= 60 ? Math.floor(s / 60) + 'د ' + (s % 60) + 'ث' : s + 'ث'; }
+function sum(rows, k) { return rows.reduce(function (t, r) { return t + Number(r[k] || 0); }, 0); }
+
+async function load() {
+  var pw = sessionStorage.getItem('rp_pw');
+  if (!pw) return;
+  document.getElementById('body').classList.add('loading');
+  document.getElementById('status').textContent = 'بيحمّل…';
+  try {
+    var r = await fetch(REPORT_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: pw, days: state.days, page: state.page }) });
+    var d = await r.json();
+    if (r.status === 401) { sessionStorage.removeItem('rp_pw'); return showLogin('كلمة السر غلط.'); }
+    if (!d.ok) throw new Error(d.error || r.status);
+    document.getElementById('login').hidden = true; document.getElementById('app').hidden = false;
+    render(d);
+    document.getElementById('status').textContent = 'آخر تحديث ' + new Date().toLocaleTimeString('ar-EG');
+  } catch (e) {
+    if (document.getElementById('app').hidden) showLogin('ما قدرتش أوصل للتقارير: ' + e.message);
+    else document.getElementById('status').textContent = 'ما قدرتش أحدّث: ' + e.message;
+  } finally { document.getElementById('body').classList.remove('loading'); }
+}
+function showLogin(msg) {
+  document.getElementById('app').hidden = true; document.getElementById('login').hidden = false;
+  var p = document.getElementById('login-err'); p.textContent = msg || ''; p.hidden = !msg;
+}
+
+function render(d) {
+  document.getElementById('range').textContent = d.from + ' → ' + new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).format(new Date());
+  var sel = document.getElementById('page');
+  if (sel.options.length - 1 !== d.pages.length) {
+    sel.replaceChildren(h('option', { value: '', text: 'كل الصفحات' }));
+    d.pages.forEach(function (p) { sel.appendChild(h('option', { value: p, text: p })); });
+    sel.value = state.page;
+  }
+  var daily = d.daily || [];
+  var sessions = sum(daily, 'sessions'), leads = sum(daily, 'leads'), starts = sum(daily, 'form_starts');
+  var engaged = daily.reduce(function (t, r) { return t + Number(r.avg_engaged_seconds || 0) * Number(r.sessions || 0); }, 0);
+  var tiles = [
+    ['الزوار', fmt(sum(daily, 'visitors')), 'مجموع الزوار المختلفين كل يوم'],
+    ['الزيارات', fmt(sessions), ''],
+    ['الطلبات', fmt(leads), ''],
+    ['التحويل', pct(leads, sessions), 'طلبات ÷ زيارات'],
+    ['بدأوا الفورم', fmt(starts), pct(leads, starts) + ' منهم بعتوا'],
+    ['متوسط وقت القراءة', secs(sessions ? engaged / sessions : 0), 'وقت حقيقي والصفحة قدامه'],
+    ['ضغطوا واتساب', fmt(sum(daily, 'whatsapp_clicks')), '']
+  ];
+  document.getElementById('tiles').replaceChildren.apply(document.getElementById('tiles'), tiles.map(function (t) {
+    return h('div', { cls: 'tile' }, [h('div', { cls: 'k', text: t[0] }), h('div', { cls: 'v num', text: t[1] }), t[2] ? h('div', { cls: 's', text: t[2] }) : null]);
+  }));
+
+  // Daily series: every day in range, zero-filled, summed across pages.
+  var byDay = {};
+  for (var i = d.days - 1; i >= 0; i--) {
+    var k = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).format(new Date(Date.now() - i * 864e5));
+    byDay[k] = { day: k, sessions: 0, leads: 0, visitors: 0, form_starts: 0 };
+  }
+  daily.forEach(function (r) { var x = byDay[r.day]; if (x) { x.sessions += +r.sessions; x.leads += +r.leads; x.visitors += +r.visitors; x.form_starts += +r.form_starts; } });
+  var days = Object.keys(byDay).map(function (k) { return byDay[k]; });
+  bars('ch-sessions', days, 'sessions', 'زيارة');
+  bars('ch-leads', days, 'leads', 'طلب');
+
+  // Sources
+  var src = {};
+  (d.sources || []).forEach(function (r) {
+    var key = [r.source, r.medium, r.campaign].join('|');
+    var x = src[key] || (src[key] = { source: r.source, medium: r.medium, campaign: r.campaign, sessions: 0, leads: 0 });
+    x.sessions += +r.sessions; x.leads += +r.leads;
+  });
+  var srows = Object.keys(src).map(function (k) { return src[k]; }).sort(function (a, b) { return b.sessions - a.sessions || b.leads - a.leads; });
+  table('sources', ['المصدر', 'الوسيلة', 'الحملة', 'زيارات', 'طلبات', 'تحويل'], srows.map(function (r) {
+    return [r.source, r.medium || '–', r.campaign || '–', { n: fmt(r.sessions) }, { n: fmt(r.leads) }, { n: pct(r.leads, r.sessions) }];
+  }));
+
+  // Sections, in page order
+  var sec = {};
+  (d.sections || []).forEach(function (r) { var x = sec[r.section] || (sec[r.section] = { s: 0, t: 0 }); x.s += +r.sessions; x.t += +r.total_seconds; });
+  var order = SECTION_ORDER.filter(function (k) { return sec[k]; }).concat(Object.keys(sec).filter(function (k) { return SECTION_ORDER.indexOf(k) < 0; }));
+  var secBox = document.getElementById('sections');
+  if (!order.length) secBox.replaceChildren(h('p', { cls: 'empty', text: 'لسه مفيش بيانات.' }));
+  else table('sections', ['القسم', 'وصله', 'متوسط الوقت'], order.map(function (k) {
+    var share = sessions ? Math.min(100, 100 * sec[k].s / sessions) : 0;
+    var cell = h('div', null, [h('span', { cls: 'num', text: pct(sec[k].s, sessions) }), h('div', { cls: 'bar-in', style: 'width:' + share.toFixed(1) + '%' })]);
+    return [SECTION_NAMES[k] || k, { el: cell }, { n: secs(sec[k].s ? sec[k].t / sec[k].s : 0) }];
+  }));
+
+  // Lead cards
+  var lb = document.getElementById('leads');
+  if (!(d.leads || []).length) lb.replaceChildren(h('p', { cls: 'empty', text: 'مفيش طلبات في المدة دي.' }));
+  else lb.replaceChildren.apply(lb, d.leads.map(function (l) {
+    var wa = /^https:\/\/wa\.me\/\d+$/.test(l.whatsapp_url) ? l.whatsapp_url : null;
+    return h('div', { cls: 'lead' }, [
+      h('div', { cls: 'nm', text: l.name }),
+      h('div', { cls: 'ltr num', dir: 'ltr', style: 'text-align:right', text: l.phone }),
+      h('div', { cls: 'meta', text: [l.specialty, l.experience ? l.experience + ' سنة' : ''].filter(Boolean).join(' · ') }),
+      h('div', { cls: 'meta', text: 'جه من: ' + [l.source, l.utm_campaign, l.utm_content].filter(Boolean).join(' / ') }),
+      h('div', { cls: 'meta num', text: l.created_cairo + (d.page ? '' : ' · ' + l.page) }),
+      wa ? h('a', { cls: 'wa', href: wa, target: '_blank', rel: 'noopener', text: 'فتح واتساب' }) : null
+    ]);
+  }));
+
+  // Abandoned forms
+  table('abandon', ['الوقت', 'آخر خانة', 'خانات اتملت', 'أخطاء', 'جه منين'], (d.abandon || []).map(function (r) {
+    var inv = (r.last_invalid || '').split(',').filter(Boolean).map(function (f) { return FIELD_NAMES[f] || f; }).join('، ');
+    return [{ n: r.started_cairo }, FIELD_NAMES[r.last_field] || r.last_field || 'ولا خانة', { n: fmt(r.fields_filled) }, (inv || '–') + (r.had_error ? ' · فشل الإرسال' : ''), [r.source, r.campaign].filter(Boolean).join(' / ')];
+  }), 'محدش ساب الفورم في المدة دي.');
+
+  // Daily table (also the table view of both charts)
+  table('daily', ['اليوم', 'زوار', 'زيارات', 'بدأوا الفورم', 'طلبات', 'تحويل'], days.slice().reverse().map(function (r) {
+    return [{ n: r.day }, { n: fmt(r.visitors) }, { n: fmt(r.sessions) }, { n: fmt(r.form_starts) }, { n: fmt(r.leads) }, { n: pct(r.leads, r.sessions) }];
+  }));
+}
+
+function table(id, heads, rows, emptyMsg) {
+  var box = document.getElementById(id);
+  if (!rows.length) return box.replaceChildren(h('p', { cls: 'empty', text: emptyMsg || 'لسه مفيش بيانات.' }));
+  var t = h('table', null, [
+    h('thead', null, [h('tr', null, heads.map(function (x, i) { return h('th', { cls: rows[0][i] && rows[0][i].n !== undefined ? 'n' : '', text: x }); }))]),
+    h('tbody', null, rows.map(function (r) {
+      return h('tr', null, r.map(function (c) {
+        if (c && c.el) return h('td', null, [c.el]);
+        if (c && c.n !== undefined) return h('td', { cls: 'n num', text: String(c.n) });
+        return h('td', { text: c == null ? '' : String(c) });
+      }));
+    }))
+  ]);
+  box.replaceChildren(h('div', { style: 'overflow-x:auto' }, [t]));
+}
+
+// Single-series bar chart: one bar per day, rounded top, 2px gap, hover/focus tooltip.
+function bars(id, days, key, unit) {
+  var box = document.getElementById(id), W = box.clientWidth || 500, H = box.clientHeight || 190;
+  var padL = 30, padB = 22, padT = 8, n = days.length;
+  var max = Math.max(1, Math.max.apply(null, days.map(function (x) { return x[key]; })));
+  var step = Math.max(1, Math.pow(10, Math.floor(Math.log10(max))));
+  if (max / step < 3) step = step / 2 >= 1 ? step / 2 : step;
+  var top = Math.ceil(max / step) * step;
+  var NS = 'http://www.w3.org/2000/svg';
+  function s(tag, a) { var e = document.createElementNS(NS, tag); for (var k in a) e.setAttribute(k, a[k]); return e; }
+  var svg = s('svg', { viewBox: '0 0 ' + W + ' ' + H, direction: 'ltr', role: 'img', 'aria-label': unit + ' كل يوم، التفاصيل في جدول الأيام' });
+  var plotW = W - padL, plotH = H - padB - padT, bw = plotW / n;
+  for (var g = 0; g <= top; g += step) {
+    var y = padT + plotH - plotH * g / top;
+    svg.appendChild(s('line', { x1: padL, x2: W, y1: y, y2: y, 'class': 'grid' }));
+    var tx = s('text', { x: padL - 6, y: y + 4, 'text-anchor': 'end' }); tx.textContent = g; svg.appendChild(tx);
+  }
+  var tip = h('div', { cls: 'tip' });
+  // Oldest day on the right (RTL reading order).
+  days.forEach(function (dd, i) {
+    var x = W - (i + 1) * bw, v = dd[key], bh = plotH * v / top, gap = Math.min(2, bw * 0.2);
+    var grp = s('g', { 'class': 'hit', tabindex: '0', 'aria-label': dd.day + ': ' + v + ' ' + unit });
+    grp.appendChild(s('rect', { 'class': 'hitbox', x: x, y: padT, width: bw, height: plotH, fill: 'transparent' }));
+    if (v > 0) {
+      var r = Math.min(4, (bw - gap) / 2, bh);
+      var x0 = x + gap / 2, x1 = x + bw - gap / 2, yb = padT + plotH, yt = yb - bh;
+      grp.appendChild(s('path', { 'class': 'bar', d: 'M' + x0 + ',' + yb + 'V' + (yt + r) + 'Q' + x0 + ',' + yt + ' ' + (x0 + r) + ',' + yt + 'H' + (x1 - r) + 'Q' + x1 + ',' + yt + ' ' + x1 + ',' + (yt + r) + 'V' + yb + 'Z', fill: 'var(--navy)' }));
+    }
+    function show() { tip.replaceChildren(h('b', { cls: 'num', text: fmt(v) + ' ' + unit }), h('span', { cls: 'num', text: dd.day })); tip.style.left = (x + bw / 2) / W * 100 + '%'; tip.style.top = Math.max(0, padT + plotH - bh) + 'px'; tip.style.display = 'block'; }
+    grp.addEventListener('pointerenter', show); grp.addEventListener('focus', show);
+    grp.addEventListener('pointerleave', function () { tip.style.display = 'none'; }); grp.addEventListener('blur', function () { tip.style.display = 'none'; });
+    svg.appendChild(grp);
+    var every = Math.ceil(n / 7);
+    if (i % every === 0 || i === n - 1) { var t = s('text', { x: x + bw / 2, y: H - 6, 'text-anchor': 'middle' }); t.textContent = dd.day.slice(5); svg.appendChild(t); }
+  });
+  svg.appendChild(s('line', { x1: padL, x2: W, y1: padT + plotH, y2: padT + plotH, stroke: '#5f7292', 'stroke-width': 1 }));
+  box.replaceChildren(svg, tip);
+}
+
+document.getElementById('login').addEventListener('submit', function (e) {
+  e.preventDefault(); sessionStorage.setItem('rp_pw', document.getElementById('pw').value); load();
+});
+document.getElementById('days').addEventListener('click', function (e) {
+  var b = e.target.closest('button'); if (!b) return;
+  state.days = +b.dataset.d;
+  this.querySelectorAll('button').forEach(function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+  load();
+});
+document.getElementById('page').addEventListener('change', function () { state.page = this.value; load(); });
+document.getElementById('refresh').addEventListener('click', load);
+window.addEventListener('resize', function () { clearTimeout(window.__rz); window.__rz = setTimeout(load, 300); });
+if (sessionStorage.getItem('rp_pw')) load(); else showLogin();
+</script>
+</body>
+</html>
