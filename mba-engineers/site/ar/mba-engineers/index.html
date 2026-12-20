@@ -10,7 +10,7 @@
 <meta property="og:locale" content="ar_AR">
 <meta property="og:title" content="MBA ولا ماجستير هندسي؟">
 <meta property="og:description" content="للمهندس اللي عايز ينتقل من التنفيذ لإدارة القرار.">
-<!-- [IG] og:image once the hero photo exists -->
+<!-- [IG] og:image is ready (assets/img/og.jpg, 1200x630). Once the domain is set: <meta property="og:image" content="https://DOMAIN/ar/mba-engineers/assets/img/og.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"> -->
 <link rel="preload" href="assets/fonts/graphology-regular.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="assets/fonts/graphology-bold.woff2" as="font" type="font/woff2" crossorigin>
 <!-- TRACKING: put IG's IDs in SU_TRACK. A tool with an empty ID is not loaded at all. The Lead event itself is fired in showThanks() at the end of <body>, only after a successful submit. -->
@@ -122,8 +122,7 @@ details[open] .chev{transform:rotate(180deg)}
 <div dir="rtl" lang="ar" class="pad-b" style="font-family: 'Graphology', 'Montserrat', sans-serif; font-size: 17px; line-height: 1.7; color: var(--navy); background: var(--white)">
 
 <header id="hero" class="dark" style="position: relative; background: var(--deep-navy); color: var(--white); overflow: hidden">
-<!-- IMAGE SLOT 1 (hero): replace this div with <img src="assets/img/hero.jpg" alt="مهندس يحمل خوذته ويدخل اجتماع إدارة مشروع" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover"> once IG supplies the photo -->
-<div data-image-slot="hero" style="position: absolute; inset: 0; background: var(--deep-navy); color: var(--navy-tint-70); display: flex; align-items: flex-end; justify-content: center; padding: 10px; font-size: 12px">صورة الهيرو: مهندس يحمل خوذته ويدخل اجتماع إدارة مشروع</div>
+<img src="assets/img/hero.webp" alt="مهندس يحمل خوذته ويدخل اجتماع إدارة مشروع" width="1600" height="900" fetchpriority="high" decoding="async" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover">
 <div style="position: absolute; inset: 0; background: rgba(13,21,42,.8); pointer-events: none"></div>
 <div style="position: relative; max-width: 1180px; margin: 0 auto; padding: 23px clamp(19px,5vw,45px) clamp(45px,6vw,76px)">
 <div style="display: flex; justify-content: flex-end; margin-bottom: clamp(23px,4vw,45px)"><img src="assets/img/ig-logo-white.png" alt="Innovation Gate" style="height: 48px; width: auto; display: block"></div>
@@ -232,8 +231,7 @@ details[open] .chev{transform:rotate(180deg)}
 
 <section id="management" class="dark" style="background: var(--deep-navy); color: var(--white)">
 <div style="max-width: 1120px; margin: 0 auto; padding: clamp(45px,7vw,76px) clamp(19px,5vw,45px); display: flex; flex-wrap: wrap; gap: clamp(30px,5vw,76px); align-items: center">
-<!-- IMAGE SLOT 2: replace this div with <img src="assets/img/budget.jpg" alt="مهندسة تعرض ميزانية مشروع على الإدارة" loading="lazy"> keeping the same inline box styles plus object-fit:cover -->
-<div data-image-slot="budget" style="flex: 1 1 300px; max-width: 440px; aspect-ratio: 4 / 5; border-radius: 28px; background: var(--navy); color: var(--on-dark-muted); display: flex; align-items: center; justify-content: center; text-align: center; padding: 19px; box-sizing: border-box; font-size: 14px">صورة: مهندسة تعرض ميزانية مشروع على الإدارة</div>
+<img src="assets/img/budget.webp" alt="مهندسة تعرض ميزانية مشروع على الإدارة" width="880" height="1100" loading="lazy" decoding="async" style="flex: 1 1 300px; max-width: 440px; min-width: 0; height: auto; aspect-ratio: 4 / 5; border-radius: 28px; background: var(--navy); display: block; box-sizing: border-box; object-fit: cover">
 <div style="flex: 1 1 380px; min-width: 0">
 <h2 style="margin: 0 0 19px; font-size: clamp(26px,3.4vw,38px); line-height: 1.45; font-weight: 700">أصعب جزء في الترقية مش الهندسة… <span style="color: var(--gold)">هو الإدارة.</span></h2>
 <p style="margin: 0 0 19px">أول شهور الإدارة فيها مهارات ما يعلّمها أي مشروع:</p>
