@@ -1,12 +1,19 @@
 /**
  * Innovation Gate · landing page leads → Google Sheet for sales.
- * Paste this whole file into Extensions → Apps Script of the ONE sheet the sales team uses.
+ * Two ways to install it:
+ *  - Standalone (use this when the sheet already has its own Apps Script, e.g. another page's form):
+ *    script.google.com → New project, paste this file, put the sheet's ID in SHEET_ID below.
+ *    The sheet's own script is not touched.
+ *  - Bound: Extensions → Apps Script of the sheet, and leave SHEET_ID empty.
  * Run setup() once, then Deploy → New deployment → Web app (Execute as: Me, Who has access: Anyone).
+ * The script only ever writes to its own tabs («طلبات · <page>»); it never reads or changes any other tab.
  * The page POSTs each lead here as JSON. Nothing in this file is secret.
  *
  * Several landing pages can share this sheet: every page gets its OWN tab, named after its IG.PAGE value.
  * Add each page name to PAGES. A lead from a page that is not in PAGES goes to the tab «طلبات · غير معروف».
  */
+// The sheet's ID: the part of its link between /d/ and /edit. Empty = the sheet this script is bound to.
+var SHEET_ID = '12tkcedMWVVAyVlqfiA72F3VC1nLNbjKaO-DqMcZt4IE';
 var PAGES = ['mba-engineers'];
 var UNKNOWN_TAB = 'طلبات · غير معروف';
 var TZ = 'Africa/Cairo';
@@ -38,7 +45,7 @@ function prepare_(sh) {
 
 /** Health check: open the Web app URL in a browser and you see which sheet it writes to. */
 function doGet() {
-  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var ss = ss_();
   return out_({ ok: true, spreadsheet: ss.getName(), tabs: PAGES.map(tabName_) });
 }
 
@@ -55,7 +62,7 @@ function doPost(e) {
     if (!name || !phone) return out_({ ok: false, rejected: true, error: 'name and phone are required' });
     var id = clean_(d.lead_id) || Utilities.getUuid();
 
-    var sh = sheet_(clean_(d.page)), ss = SpreadsheetApp.getActiveSpreadsheet();
+    var sh = sheet_(clean_(d.page)), ss = ss_();
     // Never the same lead_id twice.
     var last = sh.getLastRow();
     if (last > 1 && sh.getRange(2, COL.id, last - 1, 1).createTextFinder(id).matchEntireCell(true).findNext()) {
@@ -101,9 +108,13 @@ function doPost(e) {
 }
 
 // ---------- helpers ----------
+function ss_() {
+  return SHEET_ID ? SpreadsheetApp.openById(SHEET_ID) : SpreadsheetApp.getActiveSpreadsheet();
+}
+
 // The page's own tab; created with its headers the first time it is needed.
 function sheet_(page) {
-  var ss = SpreadsheetApp.getActiveSpreadsheet(), name = tabName_(page);
+  var ss = ss_(), name = tabName_(page);
   var sh = ss.getSheetByName(name);
   if (!sh) { sh = ss.insertSheet(name); prepare_(sh); }
   return sh;
