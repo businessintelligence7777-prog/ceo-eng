@@ -1,0 +1,198 @@
+// mba-engineers-sheet: writes one lead from the mba-engineers page into its own tab of the sales sheet.
+// Google access is the service account in the Edge Function secret GOOGLE_SERVICE_ACCOUNT_JSON
+// (the whole key file). The sheet must be shared with that account's client_email as Editor.
+// It replaces the Apps Script web app and answers the page the same way:
+//   {ok:true, lead_id, row} | {ok:true, duplicate:true} | {ok:false, rejected:true} | {ok:false, error} (HTTP 502)
+// It only ever writes to the tab «طلبات · mba-engineers»; it never reads or changes any other tab.
+// GET = health check (can it reach the sheet and the tab?).
+
+const SHEET_ID = "12tkcedMWVVAyVlqfiA72F3VC1nLNbjKaO-DqMcZt4IE";
+const PAGE = "mba-engineers";
+const TAB = "طلبات · mba-engineers";
+const TZ = "Africa/Cairo";
+const STATUS_NEW = "جديد";
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const API = "https://sheets.googleapis.com/v4/spreadsheets/" + SHEET_ID;
+const RANGE = (a1: string) => encodeURIComponent(`'${TAB}'!${a1}`);
+
+const CORS = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+  "Access-Control-Allow-Headers": "content-type",
+  "Access-Control-Max-Age": "86400",
+};
+const reply = (status: number, body: unknown) =>
+  new Response(JSON.stringify(body), { status, headers: { ...CORS, "Content-Type": "application/json" } });
+
+// ---------- Google auth (service account JWT -> access token, cached) ----------
+let token: { value: string; until: number } | null = null;
+
+function b64url(data: ArrayBuffer | string): string {
+  const bytes = typeof data === "string" ? new TextEncoder().encode(data) : new Uint8Array(data);
+  let s = "";
+  for (const b of bytes) s += String.fromCharCode(b);
+  return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+function serviceAccount(): { client_email: string; private_key: string } {
+  let raw = (Deno.env.get("GOOGLE_SERVICE_ACCOUNT_JSON") ?? "").trim();
+  if (!raw) throw new Error("GOOGLE_SERVICE_ACCOUNT_JSON is not set");
+  let sa = JSON.parse(raw);
+  if (typeof sa === "string") sa = JSON.parse(sa); // pasted as a quoted JSON string
+  if (!sa.client_email || !sa.private_key) throw new Error("GOOGLE_SERVICE_ACCOUNT_JSON is not a service account key");
+  return sa;
+}
+
+async function accessToken(): Promise<string> {
+  if (token && token.until > Date.now() + 60_000) return token.value;
+  const sa = serviceAccount();
+  const now = Math.floor(Date.now() / 1000);
+  const head = b64url(JSON.stringify({ alg: "RS256", typ: "JWT" }));
+  const claims = b64url(JSON.stringify({
+    iss: sa.client_email,
+    scope: "https://www.googleapis.com/auth/spreadsheets",
+    aud: "https://oauth2.googleapis.com/token",
+    iat: now,
+    exp: now + 3600,
+  }));
+  const pem = sa.private_key.replace(/\\n/g, "\n").replace(/-----[^-]+-----/g, "").replace(/\s+/g, "");
+  const der = Uint8Array.from(atob(pem), (c) => c.charCodeAt(0));
+  const key = await crypto.subtle.importKey("pkcs8", der, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["sign"]);
+  const sig = await crypto.subtle.sign("RSASSA-PKCS1-v1_5", key, new TextEncoder().encode(head + "." + claims));
+  const r = await fetch("https://oauth2.googleapis.com/token", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer",
+      assertion: head + "." + claims + "." + b64url(sig),
+    }),
+  });
+  const j = await r.json();
+  if (!r.ok || !j.access_token) throw new Error("google token: " + (j.error_description || j.error || r.status));
+  token = { value: j.access_token, until: Date.now() + (j.expires_in ?? 3600) * 1000 };
+  return token.value;
+}
+
+async function google(path: string, init: RequestInit = {}): Promise<any> {
+  const r = await fetch(API + path, {
+    ...init,
+    headers: { Authorization: "Bearer " + (await accessToken()), "Content-Type": "application/json" },
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error("google sheets " + r.status + ": " + (j?.error?.message ?? "").slice(0, 160));
+  return j;
+}
+
+// ---------- the same formatting as the Apps Script ----------
+function clean(v: unknown): string {
+  if (v === undefined || v === null) return "";
+  return String(v).replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, 300);
+}
+function host(url: string): string {
+  const m = String(url || "").match(/^[a-z]+:\/\/([^\/:?#]+)/i);
+  return m ? m[1].replace(/^www\./i, "").toLowerCase() : "";
+}
+// Egypt: 010 1234 5678. Other countries: +966 5 0123 4567. A 0 typed after the country code is dropped.
+function phoneOf(phone: string, code: string): { display: string; wa: string } {
+  const digits = String(phone).replace(/\D/g, ""), cc = String(code || "").replace(/\D/g, "");
+  let national = cc && digits.startsWith(cc) ? digits.slice(cc.length) : digits;
+  national = national.replace(/^0+/, "");
+  const wa = (cc || "") + national;
+  let display: string;
+  if (cc === "20") {
+    const local = "0" + national;
+    display = local.length === 11 ? local.slice(0, 3) + " " + local.slice(3, 7) + " " + local.slice(7) : local;
+  } else {
+    const head = national.length > 8 ? national.slice(0, national.length - 8) : "";
+    const rest = national.slice(head.length);
+    display = (cc ? "+" + cc + " " : "") + (head ? head + " " : "") +
+      (rest.length > 4 ? rest.slice(0, rest.length - 4) + " " + rest.slice(-4) : rest);
+  }
+  return { display, wa };
+}
+function cairoNow(): string {
+  const p = Object.fromEntries(new Intl.DateTimeFormat("en-GB", {
+    timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+  }).formatToParts(new Date()).map((x) => [x.type, x.value]));
+  return `${p.year}-${p.month}-${p.day} · ${p.hour}:${p.minute}`;
+}
+
+let tabId: number | null = null;
+async function tabSheetId(): Promise<number> {
+  if (tabId !== null) return tabId;
+  const j = await google("?fields=sheets.properties(sheetId,title)");
+  const s = (j.sheets ?? []).find((x: any) => x.properties?.title === TAB);
+  if (!s) throw new Error("tab not found: " + TAB);
+  tabId = s.properties.sheetId;
+  return tabId!;
+}
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
+  try {
+    if (req.method === "GET") {
+      await tabSheetId();
+      return reply(200, { ok: true, tab: TAB });
+    }
+    if (req.method !== "POST") return reply(405, { ok: false, error: "method" });
+
+    let d: Record<string, unknown> = {};
+    try {
+      d = JSON.parse(await req.text());
+    } catch {
+      return reply(200, { ok: false, rejected: true, error: "bad json" });
+    }
+    const name = clean(d.name), phone = clean(d.phone), id = clean(d.lead_id);
+    if (!name || !phone) return reply(200, { ok: false, rejected: true, error: "name and phone are required" });
+    if (!UUID.test(id)) return reply(200, { ok: false, rejected: true, error: "lead_id" });
+    if (clean(d.page) !== PAGE) return reply(200, { ok: false, rejected: true, error: "page" });
+
+    // Never the same lead_id twice (column J = رقم الطلب).
+    const ids = await google("/values/" + RANGE("J2:J") + "?majorDimension=COLUMNS");
+    if ((ids.values?.[0] ?? []).includes(id)) return reply(200, { ok: true, duplicate: true, lead_id: id });
+
+    const p = phoneOf(phone, clean(d.country_code));
+    const row = [
+      cairoNow(), name, p.display, "فتح واتساب", clean(d.specialty), clean(d.experience),
+      clean(d.utm_source) || host(clean(d.page_referrer)) || "direct", clean(d.utm_campaign), clean(d.utm_content),
+      id, STATUS_NEW, "", "",
+    ];
+    // RAW: every value is stored as text exactly as sent, never read as a formula.
+    // OVERWRITE fills the next empty row, which already carries the tab's text formats and status list.
+    const a = await google("/values/" + RANGE("A1:M1") + ":append?valueInputOption=RAW&insertDataOption=OVERWRITE", {
+      method: "POST",
+      body: JSON.stringify({ values: [row] }),
+    });
+    const m = String(a.updates?.updatedRange ?? "").match(/!A(\d+)/);
+    const r = m ? Number(m[1]) : 0;
+
+    // WhatsApp link on the text of column D, like the Apps Script's rich text. Not fatal if it fails.
+    if (r && p.wa) {
+      try {
+        await google(":batchUpdate", {
+          method: "POST",
+          body: JSON.stringify({
+            requests: [{
+              updateCells: {
+                range: { sheetId: await tabSheetId(), startRowIndex: r - 1, endRowIndex: r, startColumnIndex: 3, endColumnIndex: 4 },
+                rows: [{
+                  values: [{
+                    userEnteredValue: { stringValue: "فتح واتساب" },
+                    textFormatRuns: [{ startIndex: 0, format: { link: { uri: "https://wa.me/" + p.wa.replace(/\D/g, "") } } }],
+                  }],
+                }],
+                fields: "userEnteredValue,textFormatRuns",
+              },
+            }],
+          }),
+        });
+      } catch (e) {
+        console.error("whatsapp link", e);
+      }
+    }
+    return reply(200, { ok: true, lead_id: id, row: r });
+  } catch (e) {
+    console.error(e);
+    return reply(502, { ok: false, error: String((e as Error)?.message ?? e).slice(0, 200) });
+  }
+});
