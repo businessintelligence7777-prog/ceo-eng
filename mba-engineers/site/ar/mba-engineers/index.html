@@ -398,7 +398,8 @@ var IG = {
   LEAD_ENDPOINT: "https://fnbwesooeaolqdnfmlzv.supabase.co/functions/v1/lead",   // Supabase Edge Function that stores the lead
   SHEET_URL: "https://fnbwesooeaolqdnfmlzv.supabase.co/functions/v1/mba-engineers-sheet", // Supabase Edge Function that writes the lead into the sales sheet (Google service account). Empty = the sheet is skipped.
   TRACK_ENDPOINT: "https://fnbwesooeaolqdnfmlzv.supabase.co/functions/v1/track", // behaviour events
-  PAGE: "mba-engineers"  // tells this page apart from the others in the database and the reports
+  PAGE: "mba-engineers",  // tells this page apart from the others in the database and the reports
+  THANK_YOU_URL: "thank-you.html" // opened after a successful submit (no customer data in the URL). Empty = stay on the in-page thank-you message.
 };
 
 /* Page-level browser keys carry the page name, so pages on the same domain never share leads.
@@ -594,6 +595,7 @@ function igUUID() {
     $('lead-form-wrap').hidden = true; $('lead-thanks').hidden = false;
     $('form').scrollIntoView({ block: 'start' });
     SU.formDone(); SU.track('generate_lead', null, { lead_id: leadId }); SU.flush();
+    goThankYou(leadId);
     // Lead event: fired ONLY here, after a successful submit (never on button click), once per lead.
     var fired = getJSON(igKey('ig_fired')); if (fired[leadId]) return; fired[leadId] = 1; setJSON(igKey('ig_fired'), fired);
     if (window.fbq) window.fbq('track', 'Lead', {}, { eventID: leadId });            // Meta Pixel (eventID = lead_id)
@@ -602,6 +604,20 @@ function igUUID() {
     if (window.ttq) window.ttq.track('SubmitForm', {}, { event_id: leadId });          // TikTok
     if (window.clarity) window.clarity('event', 'generate_lead');                      // Clarity
     if (window.dataLayer) window.dataLayer.push({ event: 'generate_lead', lead_id: leadId, page: IG.PAGE }); // Google Tag Manager: use this event as the Lead trigger (no personal data in it)
+  }
+
+  // After success: the in-page message shows at once, then the thank-you page opens.
+  // The wait (1.2 s, at most 5 s) lets the lead events above leave the browser and gives a destination that
+  // has not confirmed yet one more try. Anything still unconfirmed stays saved and is sent on the next visit.
+  // The thank-you page reads the one-time flag ig_ty to tell GTM the visit came from a real submit.
+  function goThankYou(leadId) {
+    if (!IG.THANK_YOU_URL) return;
+    var more = getJSON(PENDING)[leadId] ? deliver(leadId, 1) : Promise.resolve();
+    Promise.race([Promise.all([more, wait(1200)]), wait(5000)]).then(function () {
+      if (!IG.THANK_YOU_URL) return;
+      try { window.sessionStorage.setItem('ig_ty', IG.PAGE); } catch (e) {}
+      window.location.assign(IG.THANK_YOU_URL);
+    });
   }
 
   /* --- Delivery: a lead is never lost ---
