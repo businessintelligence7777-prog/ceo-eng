@@ -3,8 +3,9 @@
 // - CORS open (the page calls it from the browser)
 // - upsert on lead_id with ignoreDuplicates: the same lead twice = 200, nothing written the second time
 // - 400 when name or phone is missing
-// Page-specific fields: specialty, experience / experience_years, current_position, job_title, best_time.
-// Shared by all pages (live version 4). current_position, job_title and best_time are for the other pages.
+// Page-specific fields: specialty, experience / experience_years, current_position, job_title, best_time, email.
+// Shared by all pages. current_position, job_title and best_time are for the other pages; email is optional
+// (added 2026-12-27 for mba-engineers, additive: pages that do not send it are not affected).
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const CORS = {
@@ -115,6 +116,7 @@ Deno.serve(async (req) => {
     current_position: txt(b.current_position, 150),
     job_title: txt(b.job_title, 150),
     best_time: txt(b.best_time, 20),
+    email: txt(b.email, 200)?.toLowerCase() ?? null,
     consent: bool(b.consent),
     utm: txt(b.utm, 1000),
     utm_source: pick("utm_source"),

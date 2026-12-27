@@ -207,6 +207,11 @@ details[open] .chev{transform:rotate(180deg)}
 </div>
 <p id="err-phone" hidden role="alert" style="margin: 6px 0 0; font-size: 13px; color: var(--danger)"><svg aria-hidden="true" viewBox="0 0 24 24" style="width: 15px; height: 15px; vertical-align: -2px; margin-inline-end: 5px; fill: var(--danger)"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm-1 5h2v7h-2zm0 9h2v2h-2z"/></svg>اكتب رقم الواتساب بالأرقام فقط، من غير رمز الدولة.</p>
 </div>
+<div>
+<label for="f-email" style="display: block; margin-bottom: 6px; font-size: 14px; font-weight: 500">الإيميل</label>
+<input id="f-email" name="email" type="email" inputmode="email" autocomplete="email" dir="ltr" style="box-sizing: border-box; width: 100%; min-height: 48px; padding: 0 14px; border: 1.5px solid var(--navy-tint-70); border-radius: 8px; background: var(--white); color: var(--navy); font: inherit; font-size: 16px; font-family: 'Montserrat', sans-serif; text-align: left">
+<p id="err-email" hidden role="alert" style="margin: 6px 0 0; font-size: 13px; color: var(--danger)"><svg aria-hidden="true" viewBox="0 0 24 24" style="width: 15px; height: 15px; vertical-align: -2px; margin-inline-end: 5px; fill: var(--danger)"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm-1 5h2v7h-2zm0 9h2v2h-2z"/></svg>اكتب إيميل صحيح، زي <bdi style="font-family: 'Montserrat', sans-serif">name@example.com</bdi></p>
+</div>
 <div style="display: flex; flex-wrap: wrap; gap: 15px">
 <div style="flex: 1 1 150px; min-width: 0">
 <label for="f-spec" style="display: block; margin-bottom: 6px; font-size: 14px; font-weight: 500">التخصص الهندسي</label>
@@ -670,16 +675,17 @@ function igUUID() {
     var f = new FormData(form);
     var name = String(f.get('name') || '').trim();
     var phone = String(f.get('phone') || '').replace(/[\s-]/g, '');
-    var er = { name: name.length < 3, phone: !/^[0-9]{7,12}$/.test(phone), spec: !f.get('spec'), years: !f.get('years'), consent: !f.get('consent') };
-    mark($('f-name'), er.name); mark($('f-phone'), er.phone); mark($('f-spec'), er.spec); mark($('f-years'), er.years);
-    $('err-name').hidden = !er.name; $('err-phone').hidden = !er.phone;
+    var email = String(f.get('email') || '').trim().toLowerCase();
+    var er = { name: name.length < 3, phone: !/^[0-9]{7,12}$/.test(phone), email: !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email), spec: !f.get('spec'), years: !f.get('years'), consent: !f.get('consent') };
+    mark($('f-name'), er.name); mark($('f-phone'), er.phone); mark($('f-email'), er.email); mark($('f-spec'), er.spec); mark($('f-years'), er.years);
+    $('err-name').hidden = !er.name; $('err-phone').hidden = !er.phone; $('err-email').hidden = !er.email;
     $('err-selects').hidden = !(er.spec || er.years); $('err-consent').hidden = !er.consent;
-    if (er.name || er.phone || er.spec || er.years || er.consent) {
+    if (er.name || er.phone || er.email || er.spec || er.years || er.consent) {
       SU.track('form_invalid', Object.keys(er).filter(function (k) { return er[k]; }).join(','));
       var first = form.querySelector('[aria-invalid="true"]'); if (first) first.focus();
       return;
     }
-    var lead = { name: name, phone: String(f.get('code')) + phone, specialty: String(f.get('spec')), experience: String(f.get('years')), consent: true, utm: String(f.get('utm') || ''), page: IG.PAGE };
+    var lead = { name: name, phone: String(f.get('code')) + phone, email: email, specialty: String(f.get('spec')), experience: String(f.get('years')), consent: true, utm: String(f.get('utm') || ''), page: IG.PAGE };
     // Same phone number = same lead_id, so a second submit is not a second lead.
     var byPhone = getJSON(igKey('ig_lead_by_phone'));
     var id = byPhone[lead.phone] || igUUID(); byPhone[lead.phone] = id; setJSON(igKey('ig_lead_by_phone'), byPhone);

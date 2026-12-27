@@ -5,6 +5,7 @@
 //   {ok:true, lead_id, row} | {ok:true, duplicate:true} | {ok:false, rejected:true} | {ok:false, error} (HTTP 502)
 // It only ever writes to the tab «طلبات · mba-engineers»; it never reads or changes any other tab.
 // GET = health check (can it reach the sheet and the tab?).
+// Column N «الإيميل» was added on 2026-12-27 at the end, so columns A–M stay where the sales team has them.
 
 const SHEET_ID = "12tkcedMWVVAyVlqfiA72F3VC1nLNbjKaO-DqMcZt4IE";
 const PAGE = "mba-engineers";
@@ -117,6 +118,36 @@ function cairoNow(): string {
   return `${p.year}-${p.month}-${p.day} · ${p.hour}:${p.minute}`;
 }
 
+// Header of column N, written once (bold, navy, like the other headers) if the tab does not have it yet.
+let emailHeaderOk = false;
+async function ensureEmailHeader(): Promise<void> {
+  if (emailHeaderOk) return;
+  const h = await google("/values/" + RANGE("N1"));
+  if (!h.values?.[0]?.[0]) {
+    await google(":batchUpdate", {
+      method: "POST",
+      body: JSON.stringify({
+        requests: [{
+          updateCells: {
+            range: { sheetId: await tabSheetId(), startRowIndex: 0, endRowIndex: 1, startColumnIndex: 13, endColumnIndex: 14 },
+            rows: [{
+              values: [{
+                userEnteredValue: { stringValue: "الإيميل" },
+                userEnteredFormat: {
+                  backgroundColor: { red: 27 / 255, green: 53 / 255, blue: 99 / 255 },
+                  textFormat: { bold: true, foregroundColor: { red: 1, green: 1, blue: 1 } },
+                },
+              }],
+            }],
+            fields: "userEnteredValue,userEnteredFormat(backgroundColor,textFormat)",
+          },
+        }],
+      }),
+    });
+  }
+  emailHeaderOk = true;
+}
+
 let tabId: number | null = null;
 async function tabSheetId(): Promise<number> {
   if (tabId !== null) return tabId;
@@ -151,15 +182,20 @@ Deno.serve(async (req) => {
     const ids = await google("/values/" + RANGE("J2:J") + "?majorDimension=COLUMNS");
     if ((ids.values?.[0] ?? []).includes(id)) return reply(200, { ok: true, duplicate: true, lead_id: id });
 
+    try {
+      await ensureEmailHeader();
+    } catch (e) {
+      console.error("email header", e); // not fatal: the lead is still written
+    }
     const p = phoneOf(phone, clean(d.country_code));
     const row = [
       cairoNow(), name, p.display, "فتح واتساب", clean(d.specialty), clean(d.experience),
       clean(d.utm_source) || host(clean(d.page_referrer)) || "direct", clean(d.utm_campaign), clean(d.utm_content),
-      id, STATUS_NEW, "", "",
+      id, STATUS_NEW, "", "", clean(d.email).toLowerCase(),
     ];
     // RAW: every value is stored as text exactly as sent, never read as a formula.
     // OVERWRITE fills the next empty row, which already carries the tab's text formats and status list.
-    const a = await google("/values/" + RANGE("A1:M1") + ":append?valueInputOption=RAW&insertDataOption=OVERWRITE", {
+    const a = await google("/values/" + RANGE("A1:N1") + ":append?valueInputOption=RAW&insertDataOption=OVERWRITE", {
       method: "POST",
       body: JSON.stringify({ values: [row] }),
     });
