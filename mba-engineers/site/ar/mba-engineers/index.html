@@ -1,6 +1,13 @@
 <!doctype html>
 <html lang="ar" dir="rtl">
 <head>
+<!-- Google Tag Manager -->
+<script>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
+new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
+j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
+'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
+})(window,document,'script','dataLayer','GTM-5Z89NLHH');</script>
+<!-- End Google Tag Manager -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ماجستير إدارة الأعمال للمهندسين · Innovation Gate</title>
@@ -167,6 +174,10 @@ details[open] .chev{transform:rotate(180deg)}
 </style>
 </head>
 <body>
+<!-- Google Tag Manager (noscript) -->
+<noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-5Z89NLHH"
+height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
+<!-- End Google Tag Manager (noscript) -->
 <div dir="rtl" lang="ar" class="pad-b" style="font-family: 'Graphology', 'Montserrat', sans-serif; font-size: 17px; line-height: 1.7; color: var(--navy); background: var(--white)">
 
 <header id="hero" class="dark" style="position: relative; background: var(--deep-navy); color: var(--white); overflow: hidden">
@@ -590,6 +601,7 @@ function igUUID() {
     if (window.gtag) window.gtag('event', 'generate_lead', { lead_id: leadId });      // GA4
     if (window.ttq) window.ttq.track('SubmitForm', {}, { event_id: leadId });          // TikTok
     if (window.clarity) window.clarity('event', 'generate_lead');                      // Clarity
+    if (window.dataLayer) window.dataLayer.push({ event: 'generate_lead', lead_id: leadId, page: IG.PAGE }); // Google Tag Manager: use this event as the Lead trigger (no personal data in it)
   }
 
   /* --- Delivery: a lead is never lost ---
