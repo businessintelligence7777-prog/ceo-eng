@@ -9,6 +9,10 @@
 //   It returns no customer data (no names, phones or emails), only positions and the header titles.
 // GET ?repair=1 = moves rows that landed in N:AA (A:M empty, a lead_id in W) back to A:N. Changes nothing else.
 // GET ?cleanup_tests=1 = deletes only Claude's test rows (name starts with «اختبار Claude» and source is claude_test).
+// GET ?restore_headers=1 = writes the titles of K:M (الحالة، المسؤول، ملاحظات) where they are empty.
+// GET ?restore=<lead_id>,<lead_id> = puts leads from the database (page mba-engineers only) back into the tab,
+//   in date order above the existing rows, with their original time. Skips any lead already in column J.
+//   Status stays empty and column M says the row was put back, so the sales team can tell.
 // Writing uses appendCells: always from column A, after the last row with data, in one step (safe when two leads
 // arrive at once). values.append was dropped on 2026-12-27: after the headers of K:M were emptied it guessed a
 // different "table" and wrote leads into N:AA.
@@ -118,10 +122,10 @@ function phoneOf(phone: string, code: string): { display: string; wa: string } {
   }
   return { display, wa };
 }
-function cairoNow(): string {
+function cairoNow(at: Date = new Date()): string {
   const p = Object.fromEntries(new Intl.DateTimeFormat("en-GB", {
     timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
-  }).formatToParts(new Date()).map((x) => [x.type, x.value]));
+  }).formatToParts(at).map((x) => [x.type, x.value]));
   return `${p.year}-${p.month}-${p.day} · ${p.hour}:${p.minute}`;
 }
 
@@ -223,6 +227,72 @@ async function cleanupTests(): Promise<number[]> {
   return del.map((i) => i + 1).reverse();
 }
 
+const HEADER_FORMAT = {
+  backgroundColor: { red: 27 / 255, green: 53 / 255, blue: 99 / 255 },
+  textFormat: { bold: true, foregroundColor: { red: 1, green: 1, blue: 1 } },
+};
+async function restoreHeaders(): Promise<string[]> {
+  const h = await google("/values/" + RANGE("K1:M1"));
+  const cur: string[] = h.values?.[0] ?? [];
+  const titles = ["الحالة", "المسؤول", "ملاحظات"];
+  const written: string[] = [];
+  const requests = titles.flatMap((t, j) => {
+    if (cur[j]) return [];
+    written.push(String.fromCharCode(75 + j) + ": " + t);
+    return [{
+      updateCells: {
+        range: { sheetId: tabId, startRowIndex: 0, endRowIndex: 1, startColumnIndex: 10 + j, endColumnIndex: 11 + j },
+        rows: [{ values: [{ userEnteredValue: { stringValue: t }, userEnteredFormat: HEADER_FORMAT }] }],
+        fields: "userEnteredValue,userEnteredFormat(backgroundColor,textFormat)",
+      },
+    }];
+  });
+  if (requests.length) await google(":batchUpdate", { method: "POST", body: JSON.stringify({ requests }) });
+  return written;
+}
+
+async function restoreLeads(ids: string[]): Promise<{ restored: number; skipped: number; not_found: number }> {
+  const url = Deno.env.get("SUPABASE_URL"), key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (!url || !key) throw new Error("database access is not available");
+  const list = ids.filter((x) => UUID.test(x)).slice(0, 50);
+  if (!list.length) return { restored: 0, skipped: 0, not_found: 0 };
+  const r = await fetch(url + "/rest/v1/leads?select=lead_id,name,phone,country_code,specialty,experience,utm_source," +
+    "utm_campaign,utm_content,page_referrer,email,created_at&page=eq." + PAGE + "&lead_id=in.(" + list.join(",") + ")" +
+    "&order=created_at.asc", { headers: { apikey: key, Authorization: "Bearer " + key } });
+  if (!r.ok) throw new Error("database " + r.status);
+  const leads: Record<string, string>[] = await r.json();
+  const have = await google("/values/" + RANGE("J1:J") + "?majorDimension=COLUMNS");
+  const inSheet = new Set<string>(have.values?.[0] ?? []);
+  const todo = leads.filter((l) => !inSheet.has(l.lead_id));
+  if (todo.length) {
+    const rows = todo.map((l) => {
+      const p = phoneOf(clean(l.phone), clean(l.country_code));
+      const v = [
+        cairoNow(new Date(l.created_at)), clean(l.name), p.display, "فتح واتساب", clean(l.specialty), clean(l.experience),
+        clean(l.utm_source) || host(clean(l.page_referrer)) || "direct", clean(l.utm_campaign), clean(l.utm_content),
+        l.lead_id, "", "", "اترجّع من قاعدة البيانات " + cairoNow().slice(0, 10), clean(l.email).toLowerCase(),
+      ];
+      return { values: v.map((x, j) => (j === 3 && p.wa ? waCell(p.wa) : str(x))) };
+    });
+    await google(":batchUpdate", {
+      method: "POST",
+      body: JSON.stringify({
+        requests: [
+          { insertDimension: { range: { sheetId: tabId, dimension: "ROWS", startIndex: 1, endIndex: 1 + rows.length }, inheritFromBefore: false } },
+          {
+            updateCells: {
+              range: { sheetId: tabId, startRowIndex: 1, endRowIndex: 1 + rows.length, startColumnIndex: 0, endColumnIndex: 14 },
+              rows,
+              fields: "userEnteredValue,textFormatRuns",
+            },
+          },
+        ],
+      }),
+    });
+  }
+  return { restored: todo.length, skipped: leads.length - todo.length, not_found: list.length - leads.length };
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
   try {
@@ -230,6 +300,8 @@ Deno.serve(async (req) => {
       await tabSheetId();
       const q = new URL(req.url).searchParams;
       if (q.get("repair") === "1") return reply(200, { ok: true, repaired_rows: await repairShifted() });
+      if (q.get("restore_headers") === "1") return reply(200, { ok: true, written: await restoreHeaders() });
+      if (q.get("restore")) return reply(200, { ok: true, ...(await restoreLeads(String(q.get("restore")).split(","))) });
       if (q.get("cleanup_tests") === "1") return reply(200, { ok: true, deleted_rows: await cleanupTests() });
       const find = q.get("find") ?? "";
       if (!find) return reply(200, { ok: true, tab: TAB });
