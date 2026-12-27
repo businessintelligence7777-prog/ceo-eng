@@ -5,6 +5,13 @@
 //   {ok:true, lead_id, row} | {ok:true, duplicate:true} | {ok:false, rejected:true} | {ok:false, error} (HTTP 502)
 // It only ever writes to the tab «طلبات · mba-engineers»; it never reads or changes any other tab.
 // GET = health check (can it reach the sheet and the tab?).
+// GET ?find=<lead_id> = where that lead's row is: row number, which columns are filled, and the header row.
+//   It returns no customer data (no names, phones or emails), only positions and the header titles.
+// GET ?repair=1 = moves rows that landed in N:AA (A:M empty, a lead_id in W) back to A:N. Changes nothing else.
+// GET ?cleanup_tests=1 = deletes only Claude's test rows (name starts with «اختبار Claude» and source is claude_test).
+// Writing uses appendCells: always from column A, after the last row with data, in one step (safe when two leads
+// arrive at once). values.append was dropped on 2026-12-27: after the headers of K:M were emptied it guessed a
+// different "table" and wrote leads into N:AA.
 // Column N «الإيميل» was added on 2026-12-27 at the end, so columns A–M stay where the sales team has them.
 
 const SHEET_ID = "12tkcedMWVVAyVlqfiA72F3VC1nLNbjKaO-DqMcZt4IE";
@@ -158,12 +165,86 @@ async function tabSheetId(): Promise<number> {
   return tabId!;
 }
 
+const str = (v: string) => ({ userEnteredValue: { stringValue: v } });
+const waCell = (wa: string) => ({
+  userEnteredValue: { stringValue: "فتح واتساب" },
+  textFormatRuns: [{ startIndex: 0, format: { link: { uri: "https://wa.me/" + wa.replace(/\D/g, "") } } }],
+});
+// WhatsApp number from the shown phone: "+966 5 0123 4567" -> 966501234567, Egypt "010 1234 5678" -> 201012345678.
+function waFromDisplay(display: string): string {
+  const d = String(display).replace(/\D/g, "");
+  if (String(display).trim().startsWith("+")) return d;
+  return d.length === 11 && d.startsWith("0") ? "20" + d.slice(1) : "";
+}
+
+async function repairShifted(): Promise<number[]> {
+  const all = await google("/values/" + RANGE("A1:AA"));
+  const rows: string[][] = all.values ?? [];
+  const fixed: number[] = [];
+  const requests: unknown[] = [];
+  rows.forEach((r, i) => {
+    if (i === 0) return;
+    const aToM = r.slice(0, 13).every((v) => !v);
+    if (!aToM || !UUID.test(r[22] ?? "")) return;
+    const moved = Array.from({ length: 14 }, (_, j) => r[13 + j] ?? "");
+    const wa = waFromDisplay(moved[2]);
+    const cells = moved.map((v, j) => (j === 3 && wa ? waCell(wa) : str(v)));
+    for (let j = 14; j < 27; j++) cells.push({}); // clear O:AA
+    requests.push({
+      updateCells: {
+        range: { sheetId: tabId, startRowIndex: i, endRowIndex: i + 1, startColumnIndex: 0, endColumnIndex: 27 },
+        rows: [{ values: cells }],
+        fields: "userEnteredValue,textFormatRuns",
+      },
+    });
+    fixed.push(i + 1);
+  });
+  if (requests.length) await google(":batchUpdate", { method: "POST", body: JSON.stringify({ requests }) });
+  return fixed;
+}
+
+async function cleanupTests(): Promise<number[]> {
+  const all = await google("/values/" + RANGE("A1:N"));
+  const rows: string[][] = all.values ?? [];
+  const del: number[] = [];
+  rows.forEach((r, i) => {
+    if (i > 0 && String(r[1] ?? "").startsWith("اختبار Claude") && r[6] === "claude_test") del.push(i);
+  });
+  if (del.length) {
+    await google(":batchUpdate", {
+      method: "POST",
+      body: JSON.stringify({
+        requests: del.reverse().map((i) => ({
+          deleteDimension: { range: { sheetId: tabId, dimension: "ROWS", startIndex: i, endIndex: i + 1 } },
+        })),
+      }),
+    });
+  }
+  return del.map((i) => i + 1).reverse();
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
   try {
     if (req.method === "GET") {
       await tabSheetId();
-      return reply(200, { ok: true, tab: TAB });
+      const q = new URL(req.url).searchParams;
+      if (q.get("repair") === "1") return reply(200, { ok: true, repaired_rows: await repairShifted() });
+      if (q.get("cleanup_tests") === "1") return reply(200, { ok: true, deleted_rows: await cleanupTests() });
+      const find = q.get("find") ?? "";
+      if (!find) return reply(200, { ok: true, tab: TAB });
+      if (!UUID.test(find)) return reply(200, { ok: false, error: "find must be a lead_id" });
+      const all = await google("/values/" + RANGE("A1:Z"));
+      const rows: string[][] = all.values ?? [];
+      const col = (i: number) => String.fromCharCode(65 + i);
+      const hits = rows.flatMap((r, i) => r.map((v, j) => (v === find ? { row: i + 1, column: col(j) } : null)).filter(Boolean));
+      const at = hits[0] as { row: number } | undefined;
+      return reply(200, {
+        ok: true, tab: TAB, rows_in_tab: rows.length, found: hits,
+        header: (rows[0] ?? []).map((v, j) => col(j) + ": " + v),
+        filled_columns: at ? (rows[at.row - 1] ?? []).map((v, j) => (v ? col(j) : "")).filter(Boolean) : [],
+        last_row_filled_columns: (rows[rows.length - 1] ?? []).map((v, j) => (v ? col(j) : "")).filter(Boolean),
+      });
     }
     if (req.method !== "POST") return reply(405, { ok: false, error: "method" });
 
@@ -193,38 +274,28 @@ Deno.serve(async (req) => {
       clean(d.utm_source) || host(clean(d.page_referrer)) || "direct", clean(d.utm_campaign), clean(d.utm_content),
       id, STATUS_NEW, "", "", clean(d.email).toLowerCase(),
     ];
-    // RAW: every value is stored as text exactly as sent, never read as a formula.
-    // OVERWRITE fills the next empty row, which already carries the tab's text formats and status list.
-    const a = await google("/values/" + RANGE("A1:N1") + ":append?valueInputOption=RAW&insertDataOption=OVERWRITE", {
+    // Every value is written as text exactly as sent (stringValue), never read as a formula.
+    // appendCells always starts at column A, after the last row with data, in one atomic step.
+    // The WhatsApp link goes on the text of column D in the same step.
+    await google(":batchUpdate", {
       method: "POST",
-      body: JSON.stringify({ values: [row] }),
+      body: JSON.stringify({
+        requests: [{
+          appendCells: {
+            sheetId: await tabSheetId(),
+            rows: [{ values: row.map((v, j) => (j === 3 && p.wa ? waCell(p.wa) : str(v))) }],
+            fields: "userEnteredValue,textFormatRuns",
+          },
+        }],
+      }),
     });
-    const m = String(a.updates?.updatedRange ?? "").match(/!A(\d+)/);
-    const r = m ? Number(m[1]) : 0;
-
-    // WhatsApp link on the text of column D, like the Apps Script's rich text. Not fatal if it fails.
-    if (r && p.wa) {
-      try {
-        await google(":batchUpdate", {
-          method: "POST",
-          body: JSON.stringify({
-            requests: [{
-              updateCells: {
-                range: { sheetId: await tabSheetId(), startRowIndex: r - 1, endRowIndex: r, startColumnIndex: 3, endColumnIndex: 4 },
-                rows: [{
-                  values: [{
-                    userEnteredValue: { stringValue: "فتح واتساب" },
-                    textFormatRuns: [{ startIndex: 0, format: { link: { uri: "https://wa.me/" + p.wa.replace(/\D/g, "") } } }],
-                  }],
-                }],
-                fields: "userEnteredValue,textFormatRuns",
-              },
-            }],
-          }),
-        });
-      } catch (e) {
-        console.error("whatsapp link", e);
-      }
+    // Row number for the answer (not needed for the write itself).
+    let r = 0;
+    try {
+      const after = await google("/values/" + RANGE("J1:J") + "?majorDimension=COLUMNS");
+      r = (after.values?.[0] ?? []).lastIndexOf(id) + 1;
+    } catch (e) {
+      console.error("row number", e);
     }
     return reply(200, { ok: true, lead_id: id, row: r });
   } catch (e) {
