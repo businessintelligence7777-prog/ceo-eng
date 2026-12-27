@@ -8,7 +8,7 @@
    ```
    ar/mba-engineers/index.html
    ar/mba-engineers/privacy.html
-   ar/mba-engineers/thank-you.html
+   ar/mba-engineers/thankyou-engineers.html
    ar/mba-engineers/assets/fonts/*.woff2
    ar/mba-engineers/assets/img/ig-logo-white.png
    ar/mba-engineers/assets/img/hero.webp
@@ -117,7 +117,7 @@
 
 ## صفحة الشكر (٢٧ ديسمبر ٢٠٢٦)
 
-بطلب صاحب الصفحة، وزي صفحة IG `innovation-gate.ae/thank-you-apply/`: بعد الإرسال الناجح الفورم بيفتح **`thank-you.html`** اللي في نفس الفولدر. على الدومين بيبقى عنوانها `innovation-gate.ae/engineers/thank-you.html`.
+بطلب صاحب الصفحة، وزي صفحة IG `innovation-gate.ae/thank-you-apply/`: بعد الإرسال الناجح الفورم بيفتح **`thankyou-engineers.html`** اللي في نفس الفولدر. على الدومين عنوانها `innovation-gate.ae/engineers/thankyou-engineers.html`. الاسم ده ندين اختارته وهي بترفع، واتثبت هنا علشان الرفع الجاي ما يغيرهوش.
 - الصفحة بتفتح بعد الإرسال الناجح بس، ومفيش أي بيانات للعميل في الرابط. رسالة الشكر بتظهر جوه الصفحة الأول، وبعد حوالي ١.٢ ثانية (٥ ثواني بالكتير) بتفتح صفحة الشكر. الوقت ده بيدي فرصة لأحداث الـ Lead إنها تتبعت، ولو الشيت أو قاعدة البيانات لسه ما أكدوش، بياخدوا محاولة كمان. لو لسه في حاجة ما وصلتش، بتتحفظ في المتصفح وتتبعت في الزيارة الجاية.
 - الكلام في صفحة الشكر هو نفس رسالة الشكر اللي في الصفحة.
 - فيها كود GTM بتاع IG (`GTM-5Z89NLHH`) زي ما هو بالحرف، وعليها `noindex`.
@@ -126,6 +126,7 @@
   - لو حد فتح الرابط مباشرة أو عمل reload، بتبقى `false`.
   - لو اللي ماسك GTM هيحسب التحويل من زيارة صفحة الشكر، يحط شرط `lead_confirmed = true`، أو يستخدم الحدث `generate_lead`.
 - علشان تقفلها وترجع لرسالة الشكر اللي جوه الصفحة: خلي `IG.THANK_YOU_URL` فاضية.
+- **بعد الرفع (٢٧ ديسمبر ٢٠٢٦):** ندين ضافت كود GTM في `privacy.html` كمان، واتنقل هنا زي ما هو. على الدومين، خانة الإيميل اترفعت جوه نفس `div` بتاع رقم الواتساب، فمفيش مسافة بينهم. النسخة اللي هنا مظبوطة، فالرفع الجاي لـ `index.html` هيصلح ده.
 
 ## الصور
 
