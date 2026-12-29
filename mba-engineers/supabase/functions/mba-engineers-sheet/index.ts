@@ -17,6 +17,7 @@
 // GET ?restore=<lead_id>,<lead_id> = puts leads from the database (page mba-engineers only) back into the tab,
 //   in date order above the existing rows, with their original time. Skips any lead already in column J.
 //   Status stays empty and column M says the row was put back, so the sales team can tell.
+// GET ?delete=<lead_id>,… = deletes only the rows of this tab whose J is one of those lead_ids (test leads).
 // GET ?compact=1 = moves lead rows up into empty A:N rows above them (A:N only; other columns stay).
 // Writing: into the row right under the last row with something in A:N (so a formula column running down the
 // sheet does not push leads to the bottom), checked by reading J back; if two leads collide, appendCells.
@@ -299,6 +300,25 @@ async function restoreLeads(ids: string[]): Promise<{ restored: number; skipped:
   return { restored: todo.length, skipped: leads.length - todo.length, not_found: list.length - leads.length };
 }
 
+// Deletes the rows of this tab whose J (رقم الطلب) is one of the given lead_ids. Nothing else is touched.
+async function deleteLeads(ids: string[]): Promise<number[]> {
+  const want = new Set(ids.filter((x) => UUID.test(x)).slice(0, 50));
+  const col = await google("/values/" + RANGE("J1:J") + "?majorDimension=COLUMNS");
+  const del: number[] = [];
+  (col.values?.[0] ?? []).forEach((v: string, i: number) => { if (i > 0 && want.has(v)) del.push(i); });
+  if (del.length) {
+    await google(":batchUpdate", {
+      method: "POST",
+      body: JSON.stringify({
+        requests: [...del].reverse().map((i) => ({
+          deleteDimension: { range: { sheetId: tabId, dimension: "ROWS", startIndex: i, endIndex: i + 1 } },
+        })),
+      }),
+    });
+  }
+  return del.map((i) => i + 1);
+}
+
 // Moves lead rows (a lead_id in J) up into the empty A:N rows above them, in order, with cutPaste
 // (values, formats and links move together). Only A:N is moved; other columns, such as a formula in Y, stay.
 async function compactRows(): Promise<{ from: number; to: number }[]> {
@@ -337,6 +357,7 @@ Deno.serve(async (req) => {
       if (q.get("repair") === "1") return reply(200, { ok: true, repaired_rows: await repairShifted() });
       if (q.get("restore_headers") === "1") return reply(200, { ok: true, written: await restoreHeaders() });
       if (q.get("restore")) return reply(200, { ok: true, ...(await restoreLeads(String(q.get("restore")).split(","))) });
+      if (q.get("delete")) return reply(200, { ok: true, deleted_rows: await deleteLeads(String(q.get("delete")).split(",")) });
       if (q.get("compact") === "1") return reply(200, { ok: true, moved: await compactRows() });
       if (q.get("cleanup_tests") === "1") return reply(200, { ok: true, deleted_rows: await cleanupTests() });
       if (q.get("layout") === "1") {
