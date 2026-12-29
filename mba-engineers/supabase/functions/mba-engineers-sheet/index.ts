@@ -3,19 +3,25 @@
 // (the whole key file). The sheet must be shared with that account's client_email as Editor.
 // It replaces the Apps Script web app and answers the page the same way:
 //   {ok:true, lead_id, row} | {ok:true, duplicate:true} | {ok:false, rejected:true} | {ok:false, error} (HTTP 502)
-// It only ever writes to the tab «طلبات · mba-engineers»; it never reads or changes any other tab.
+// It only ever writes to the tab «طلبات · mba-engineers»; it never changes any other tab.
+// GET ?audit=1 = read-only: every mba-engineers lead in the database, and where it is in the sheet (any tab),
+//   matched by lead_id, phone or email. Returns positions only, no names, phones or emails.
+// GET ?where=<lead_id>,… = read-only search of every tab for those lead_ids; returns tab and row only.
 // GET = health check (can it reach the sheet and the tab?).
 // GET ?find=<lead_id> = where that lead's row is: row number, which columns are filled, and the header row.
 //   It returns no customer data (no names, phones or emails), only positions and the header titles.
 // GET ?repair=1 = moves rows that landed in N:AA (A:M empty, a lead_id in W) back to A:N. Changes nothing else.
 // GET ?cleanup_tests=1 = deletes only Claude's test rows (name starts with «اختبار Claude» and source is claude_test).
+// GET ?layout=1 = shape of the tab (header titles, which columns hold something per run of rows, tab names). No values.
 // GET ?restore_headers=1 = writes the titles of K:M (الحالة، المسؤول، ملاحظات) where they are empty.
 // GET ?restore=<lead_id>,<lead_id> = puts leads from the database (page mba-engineers only) back into the tab,
 //   in date order above the existing rows, with their original time. Skips any lead already in column J.
 //   Status stays empty and column M says the row was put back, so the sales team can tell.
-// Writing uses appendCells: always from column A, after the last row with data, in one step (safe when two leads
-// arrive at once). values.append was dropped on 2026-12-27: after the headers of K:M were emptied it guessed a
-// different "table" and wrote leads into N:AA.
+// GET ?compact=1 = moves lead rows up into empty A:N rows above them (A:N only; other columns stay).
+// Writing: into the row right under the last row with something in A:N (so a formula column running down the
+// sheet does not push leads to the bottom), checked by reading J back; if two leads collide, appendCells.
+// values.append was dropped on 2026-12-27: after the headers of K:M were emptied it guessed a different "table"
+// and wrote leads into N:AA.
 // Column N «الإيميل» was added on 2026-12-27 at the end, so columns A–M stay where the sales team has them.
 
 const SHEET_ID = "12tkcedMWVVAyVlqfiA72F3VC1nLNbjKaO-DqMcZt4IE";
@@ -293,6 +299,35 @@ async function restoreLeads(ids: string[]): Promise<{ restored: number; skipped:
   return { restored: todo.length, skipped: leads.length - todo.length, not_found: list.length - leads.length };
 }
 
+// Moves lead rows (a lead_id in J) up into the empty A:N rows above them, in order, with cutPaste
+// (values, formats and links move together). Only A:N is moved; other columns, such as a formula in Y, stay.
+async function compactRows(): Promise<{ from: number; to: number }[]> {
+  const all = await google("/values/" + RANGE("A1:N"));
+  const rows: string[][] = all.values ?? [];
+  const moves: { from: number; to: number }[] = [];
+  let t = 1;
+  rows.forEach((r, i) => {
+    if (i === 0 || !UUID.test(r[9] ?? "")) return;
+    if (i !== t) moves.push({ from: i, to: t });
+    t++;
+  });
+  if (moves.length) {
+    await google(":batchUpdate", {
+      method: "POST",
+      body: JSON.stringify({
+        requests: moves.map((m) => ({
+          cutPaste: {
+            source: { sheetId: tabId, startRowIndex: m.from, endRowIndex: m.from + 1, startColumnIndex: 0, endColumnIndex: 14 },
+            destination: { sheetId: tabId, rowIndex: m.to, columnIndex: 0 },
+            pasteType: "PASTE_NORMAL",
+          },
+        })),
+      }),
+    });
+  }
+  return moves.map((m) => ({ from: m.from + 1, to: m.to + 1 }));
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
   try {
@@ -302,7 +337,74 @@ Deno.serve(async (req) => {
       if (q.get("repair") === "1") return reply(200, { ok: true, repaired_rows: await repairShifted() });
       if (q.get("restore_headers") === "1") return reply(200, { ok: true, written: await restoreHeaders() });
       if (q.get("restore")) return reply(200, { ok: true, ...(await restoreLeads(String(q.get("restore")).split(","))) });
+      if (q.get("compact") === "1") return reply(200, { ok: true, moved: await compactRows() });
       if (q.get("cleanup_tests") === "1") return reply(200, { ok: true, deleted_rows: await cleanupTests() });
+      if (q.get("layout") === "1") {
+        // Shape of the tab only: header titles and, for runs of rows, which columns hold something
+        // and whether J holds lead_ids. No cell values are returned.
+        const all = await google("/values/" + RANGE("A1:AZ"));
+        const rows: string[][] = all.values ?? [];
+        const col = (i: number) => (i < 26 ? "" : String.fromCharCode(64 + Math.floor(i / 26))) + String.fromCharCode(65 + (i % 26));
+        const runs: { from: number; to: number; columns: string; j_uuid: boolean }[] = [];
+        rows.forEach((r, i) => {
+          if (i === 0) return;
+          const columns = r.map((v, j) => (v ? col(j) : "")).filter(Boolean).join(",");
+          const j_uuid = UUID.test(r[9] ?? "");
+          const last = runs[runs.length - 1];
+          if (last && last.columns === columns && last.j_uuid === j_uuid && last.to === i) last.to = i + 1;
+          else runs.push({ from: i + 1, to: i + 1, columns, j_uuid });
+        });
+        const meta = await google("?fields=sheets.properties(sheetId,title,gridProperties)");
+        return reply(200, {
+          ok: true, rows_with_values: rows.length,
+          header: (rows[0] ?? []).map((v, j) => col(j) + ": " + v),
+          runs: runs.filter((x) => x.columns),
+          tabs: (meta.sheets ?? []).map((x: any) => x.properties.title + " (" + x.properties.gridProperties?.rowCount + " rows)"),
+        });
+      }
+      if (q.get("where")) {
+        // Read-only: in which tab and row each lead_id appears, across all tabs. Returns positions only.
+        const ids = String(q.get("where")).split(",").filter((x) => UUID.test(x)).slice(0, 100);
+        const meta = await google("?fields=sheets.properties(title)");
+        const titles: string[] = (meta.sheets ?? []).map((x: any) => x.properties.title);
+        const out: Record<string, { tab: string; row: number }[]> = Object.fromEntries(ids.map((x) => [x, []]));
+        for (const t of titles) {
+          const v = await google("/values/" + encodeURIComponent(`'${t}'!A1:AZ`));
+          (v.values ?? []).forEach((r: string[], i: number) => r.forEach((c) => { if (out[c]) out[c].push({ tab: t, row: i + 1 }); }));
+        }
+        return reply(200, { ok: true, where: out });
+      }
+      if (q.get("audit") === "1") {
+        // Read-only: is every mba-engineers lead in the database somewhere in the sheet?
+        // Matches by lead_id, phone (last 9 digits) or email, in any tab. Returns lead_ids, dates, tab/row and
+        // what matched, plus each tab's header titles. No names, phones or emails are returned.
+        const url = Deno.env.get("SUPABASE_URL"), key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+        const r = await fetch(url + "/rest/v1/leads?select=lead_id,phone,email,created_at,utm_source&page=eq." + PAGE +
+          "&order=created_at.asc", { headers: { apikey: key!, Authorization: "Bearer " + key } });
+        const leads: Record<string, string>[] = await r.json();
+        const meta = await google("?fields=sheets.properties(title)");
+        const titles: string[] = (meta.sheets ?? []).map((x: any) => x.properties.title);
+        const tabs: Record<string, string[][]> = {};
+        for (const t of titles) tabs[t] = (await google("/values/" + encodeURIComponent(`'${t}'!A1:AZ`))).values ?? [];
+        const tail = (v: string) => String(v ?? "").replace(/\D/g, "").slice(-9);
+        const report = leads.map((l) => {
+          const hits: { tab: string; row: number; by: string }[] = [];
+          for (const t of titles) tabs[t].forEach((row, i) => {
+            if (i === 0) return;
+            const by = row.some((c) => c === l.lead_id) ? "lead_id"
+              : (tail(l.phone).length === 9 && row.some((c) => tail(c) === tail(l.phone))) ? "phone"
+              : (l.email && row.some((c) => String(c).trim().toLowerCase() === l.email)) ? "email" : "";
+            if (by) hits.push({ tab: t, row: i + 1, by });
+          });
+          return { lead_id: l.lead_id, created_at: l.created_at, test: l.utm_source === "claude_test", in_sheet: hits };
+        });
+        return reply(200, {
+          ok: true,
+          missing: report.filter((x) => !x.in_sheet.length).length,
+          leads: report,
+          headers: Object.fromEntries(titles.map((t) => [t, (tabs[t][0] ?? []).filter(Boolean)])),
+        });
+      }
       const find = q.get("find") ?? "";
       if (!find) return reply(200, { ok: true, tab: TAB });
       if (!UUID.test(find)) return reply(200, { ok: false, error: "find must be a lead_id" });
@@ -347,27 +449,38 @@ Deno.serve(async (req) => {
       id, STATUS_NEW, "", "", clean(d.email).toLowerCase(),
     ];
     // Every value is written as text exactly as sent (stringValue), never read as a formula.
-    // appendCells always starts at column A, after the last row with data, in one atomic step.
-    // The WhatsApp link goes on the text of column D in the same step.
+    // The row goes right under the last row that has something in A:N, even when other columns (such as a
+    // formula in Y) run further down. Then J of that row is read back: if another lead took the same row at the
+    // same moment, this one is written with appendCells instead (always column A, after the last row with data).
+    const cells = row.map((v, j) => (j === 3 && p.wa ? waCell(p.wa) : str(v)));
+    const used = await google("/values/" + RANGE("A1:N"));
+    const at = (used.values ?? []).length; // 0-based index of the first row after the last A:N row with data
     await google(":batchUpdate", {
       method: "POST",
       body: JSON.stringify({
         requests: [{
-          appendCells: {
-            sheetId: await tabSheetId(),
-            rows: [{ values: row.map((v, j) => (j === 3 && p.wa ? waCell(p.wa) : str(v))) }],
+          updateCells: {
+            range: { sheetId: await tabSheetId(), startRowIndex: at, endRowIndex: at + 1, startColumnIndex: 0, endColumnIndex: 14 },
+            rows: [{ values: cells }],
             fields: "userEnteredValue,textFormatRuns",
           },
         }],
       }),
     });
-    // Row number for the answer (not needed for the write itself).
-    let r = 0;
-    try {
-      const after = await google("/values/" + RANGE("J1:J") + "?majorDimension=COLUMNS");
-      r = (after.values?.[0] ?? []).lastIndexOf(id) + 1;
-    } catch (e) {
-      console.error("row number", e);
+    let r = at + 1;
+    const check = await google("/values/" + RANGE("J" + r));
+    if (check.values?.[0]?.[0] !== id) {
+      await google(":batchUpdate", {
+        method: "POST",
+        body: JSON.stringify({ requests: [{ appendCells: { sheetId: tabId, rows: [{ values: cells }], fields: "userEnteredValue,textFormatRuns" } }] }),
+      });
+      r = 0;
+      try {
+        const after = await google("/values/" + RANGE("J1:J") + "?majorDimension=COLUMNS");
+        r = (after.values?.[0] ?? []).lastIndexOf(id) + 1;
+      } catch (e) {
+        console.error("row number", e);
+      }
     }
     return reply(200, { ok: true, lead_id: id, row: r });
   } catch (e) {
